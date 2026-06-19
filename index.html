@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DilutionLab — Model your cap table like a top-tier VC</title>
+<meta name="description" content="The cap table & dilution waterfall modeler founders and investors actually trust. SAFEs, priced rounds, option pools and exit waterfalls — solved to the penny, visualized beautifully.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07090f; --bg2:#0b0e17;
+  --panel:rgba(255,255,255,.035); --panel-hov:rgba(255,255,255,.06);
+  --border:rgba(255,255,255,.08); --border-strong:rgba(255,255,255,.14);
+  --text:#e8ecf4; --muted:#8b93a7; --faint:#565e72;
+  --accent:#7c6cff; --accent2:#21d4fd; --green:#34d399; --amber:#fbbf24; --pink:#fb7185;
+  --mono:'JetBrains Mono',monospace; --r:18px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+::selection{background:rgba(124,108,255,.35);color:#fff}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:'Inter',system-ui,sans-serif; line-height:1.6;
+  overflow-x:hidden; -webkit-font-smoothing:antialiased;
+}
+a{color:inherit;text-decoration:none}
+img{max-width:100%}
+
+/* ambient layers */
+.bg-orbs{position:fixed;inset:0;z-index:-3;overflow:hidden;pointer-events:none}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5;animation:float 22s ease-in-out infinite}
+.orb.a{width:560px;height:560px;background:radial-gradient(circle,rgba(124,108,255,.55),transparent 70%);top:-160px;left:-120px}
+.orb.b{width:520px;height:520px;background:radial-gradient(circle,rgba(33,212,253,.4),transparent 70%);top:8%;right:-160px;animation-delay:-7s}
+.orb.c{width:480px;height:480px;background:radial-gradient(circle,rgba(251,113,133,.28),transparent 70%);top:120%;left:30%;animation-delay:-13s}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,-50px) scale(1.08)}66%{transform:translate(-30px,30px) scale(.95)}}
+.bg-grid{position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px);
+  background-size:48px 48px;mask-image:radial-gradient(ellipse 100% 80% at 50% 0%,#000,transparent 80%)}
+.bg-noise{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.025;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* mouse glow */
+#cursor-glow{position:fixed;width:480px;height:480px;border-radius:50%;pointer-events:none;z-index:0;
+  background:radial-gradient(circle,rgba(124,108,255,.10),transparent 65%);transform:translate(-50%,-50%);transition:opacity .4s;opacity:0}
+
+.wrap{max-width:1200px;margin:0 auto;padding:0 28px;position:relative;z-index:2}
+
+/* ---------- NAV ---------- */
+nav{position:fixed;top:0;left:0;right:0;z-index:60;transition:all .35s}
+nav .inner{max-width:1200px;margin:0 auto;padding:16px 28px;display:flex;align-items:center;justify-content:space-between}
+nav.scrolled{background:rgba(7,9,15,.72);backdrop-filter:blur(18px);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:11px;font-family:'Space Grotesk';font-weight:700;font-size:18px;letter-spacing:-.3px}
+.brand .mk{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;box-shadow:0 6px 22px rgba(124,108,255,.5)}
+.brand .mk svg{width:20px;height:20px}
+.nav-links{display:flex;align-items:center;gap:30px}
+.nav-links a{font-size:14px;color:var(--muted);font-weight:500;transition:color .2s;position:relative}
+.nav-links a:not(.btn):hover{color:var(--text)}
+.nav-links a:not(.btn)::after{content:'';position:absolute;left:0;bottom:-5px;width:0;height:1.5px;background:var(--accent);transition:width .25s}
+.nav-links a:not(.btn):hover::after{width:100%}
+@media(max-width:820px){.nav-links a:not(.btn){display:none}}
+
+.btn{font-family:'Inter';font-weight:600;cursor:pointer;border:none;border-radius:11px;
+  display:inline-flex;align-items:center;gap:8px;transition:all .22s;white-space:nowrap;font-size:14px}
+.btn.sm{padding:9px 17px}
+.btn.lg{padding:15px 30px;font-size:15.5px;border-radius:13px}
+.btn.primary{background:linear-gradient(135deg,var(--accent),#5a8bff);color:#fff;box-shadow:0 6px 24px rgba(124,108,255,.4)}
+.btn.primary:hover{transform:translateY(-2px);box-shadow:0 10px 36px rgba(124,108,255,.6)}
+.btn.ghost{background:var(--panel);color:var(--text);border:1px solid var(--border-strong)}
+.btn.ghost:hover{background:var(--panel-hov);border-color:rgba(255,255,255,.28);transform:translateY(-2px)}
+.btn svg{width:17px;height:17px}
+
+/* ---------- HERO ---------- */
+.hero{padding:170px 0 90px;text-align:center;position:relative}
+.badge{display:inline-flex;align-items:center;gap:9px;padding:7px 15px;border-radius:100px;
+  background:rgba(124,108,255,.1);border:1px solid rgba(124,108,255,.28);font-size:12.5px;font-weight:600;
+  color:#cfc9ff;margin-bottom:28px;animation:fadeUp .7s both}
+.badge .pulse{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.55)}70%{box-shadow:0 0 0 9px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+h1.hero-title{font-family:'Space Grotesk';font-weight:700;font-size:clamp(40px,6.6vw,82px);line-height:1.02;
+  letter-spacing:-2.5px;margin-bottom:26px;animation:fadeUp .7s .08s both}
+h1.hero-title .grad{background:linear-gradient(110deg,#fff 10%,#b8b4ff 45%,#7ee8ff 80%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hero-sub{font-size:clamp(16px,2vw,20px);color:var(--muted);max-width:620px;margin:0 auto 38px;animation:fadeUp .7s .16s both}
+.hero-sub b{color:var(--text);font-weight:600}
+.hero-cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;animation:fadeUp .7s .24s both}
+.hero-meta{margin-top:26px;font-size:13px;color:var(--faint);display:flex;gap:22px;justify-content:center;flex-wrap:wrap;animation:fadeUp .7s .32s both}
+.hero-meta span{display:inline-flex;align-items:center;gap:7px}
+.hero-meta svg{width:15px;height:15px;color:var(--green)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:translateY(0)}}
+
+/* hero product mock */
+.hero-mock{margin:64px auto 0;max-width:1040px;position:relative;animation:fadeUp 1s .4s both;perspective:2000px}
+.mock-glow{position:absolute;inset:-2px;border-radius:22px;background:linear-gradient(120deg,var(--accent),var(--accent2),var(--accent));filter:blur(30px);opacity:.32;z-index:-1;animation:hue 8s linear infinite}
+@keyframes hue{0%{filter:blur(30px) hue-rotate(0)}100%{filter:blur(30px) hue-rotate(360deg)}}
+.mock-frame{border-radius:18px;border:1px solid var(--border-strong);background:linear-gradient(180deg,#0c0f19,#080a11);overflow:hidden;
+  box-shadow:0 40px 120px rgba(0,0,0,.7);transform:rotateX(4deg);transform-origin:center top}
+.mock-bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border);background:rgba(255,255,255,.02)}
+.mock-dots{display:flex;gap:7px}.mock-dots i{width:11px;height:11px;border-radius:50%;display:block}
+.mock-dots i:nth-child(1){background:#ff5f57}.mock-dots i:nth-child(2){background:#febc2e}.mock-dots i:nth-child(3){background:#28c840}
+.mock-url{flex:1;text-align:center;font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+.mock-body{padding:20px;background:
+   radial-gradient(700px 300px at 20% 0%,rgba(124,108,255,.1),transparent 60%),
+   radial-gradient(600px 300px at 90% 10%,rgba(33,212,253,.07),transparent 60%)}
+.mock-body svg{width:100%;height:auto;display:block}
+
+/* ---------- LOGO MARQUEE ---------- */
+.marquee-sec{padding:46px 0 10px;text-align:center}
+.marquee-label{font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--faint);margin-bottom:26px}
+.marquee{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.marquee-track{display:flex;gap:60px;width:max-content;animation:scrollX 30s linear infinite}
+.marquee:hover .marquee-track{animation-play-state:paused}
+.marquee-track span{font-family:'Space Grotesk';font-weight:600;font-size:21px;color:var(--faint);opacity:.7;white-space:nowrap;transition:color .2s,opacity .2s}
+.marquee-track span:hover{color:var(--text);opacity:1}
+@keyframes scrollX{to{transform:translateX(-50%)}}
+
+/* ---------- SECTION SHELL ---------- */
+section{position:relative;z-index:2}
+.sec{padding:100px 0}
+.sec-head{text-align:center;max-width:680px;margin:0 auto 60px}
+.eyebrow{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+  background:linear-gradient(90deg,var(--accent2),var(--accent));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:16px}
+.sec-title{font-family:'Space Grotesk';font-weight:700;font-size:clamp(28px,4vw,46px);letter-spacing:-1.2px;line-height:1.08;margin-bottom:18px}
+.sec-desc{font-size:17px;color:var(--muted)}
+
+/* reveal */
+.reveal{opacity:0;transform:translateY(34px);transition:opacity .7s cubic-bezier(.22,1,.36,1),transform .7s cubic-bezier(.22,1,.36,1)}
+.reveal.in{opacity:1;transform:none}
+.reveal.d1{transition-delay:.08s}.reveal.d2{transition-delay:.16s}.reveal.d3{transition-delay:.24s}.reveal.d4{transition-delay:.32s}.reveal.d5{transition-delay:.4s}
+
+/* ---------- BENTO FEATURES ---------- */
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}
+.cell{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:28px;position:relative;overflow:hidden;
+  transition:border-color .3s,transform .3s,background .3s}
+.cell::before{content:'';position:absolute;inset:0;background:radial-gradient(400px circle at var(--mx,50%) var(--my,0%),rgba(124,108,255,.12),transparent 60%);opacity:0;transition:opacity .3s}
+.cell:hover{border-color:var(--border-strong);transform:translateY(-4px);background:var(--panel-hov)}
+.cell:hover::before{opacity:1}
+.cell.lg{grid-column:span 4}.cell.md{grid-column:span 3}.cell.sm{grid-column:span 2}
+@media(max-width:900px){.bento{grid-template-columns:repeat(2,1fr)}.cell.lg,.cell.md,.cell.sm{grid-column:span 2}}
+.cell .ico{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;margin-bottom:18px;
+  background:linear-gradient(135deg,rgba(124,108,255,.2),rgba(33,212,253,.12));border:1px solid var(--border-strong)}
+.cell .ico svg{width:24px;height:24px;stroke:var(--accent2)}
+.cell h3{font-family:'Space Grotesk';font-size:19px;font-weight:600;margin-bottom:9px;letter-spacing:-.3px}
+.cell p{font-size:14.5px;color:var(--muted)}
+.cell .demo{margin-top:20px}
+/* animated mini bars */
+.minibars{display:flex;align-items:flex-end;gap:6px;height:80px;margin-top:18px}
+.minibars i{flex:1;border-radius:5px 5px 0 0;background:linear-gradient(180deg,var(--accent),rgba(124,108,255,.35));animation:grow 2.4s ease-in-out infinite alternate;opacity:.9}
+.minibars i:nth-child(2){background:linear-gradient(180deg,var(--accent2),rgba(33,212,253,.3));animation-delay:.3s}
+.minibars i:nth-child(3){background:linear-gradient(180deg,var(--green),rgba(52,211,153,.3));animation-delay:.6s}
+.minibars i:nth-child(4){background:linear-gradient(180deg,var(--amber),rgba(251,191,36,.3));animation-delay:.9s}
+.minibars i:nth-child(5){background:linear-gradient(180deg,var(--pink),rgba(251,113,133,.3));animation-delay:1.2s}
+@keyframes grow{from{height:25%}to{height:100%}}
+.tag-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.tag{font-family:var(--mono);font-size:11px;padding:5px 10px;border-radius:7px;background:rgba(0,0,0,.3);border:1px solid var(--border);color:var(--muted)}
+.tag.on{color:#cfc9ff;border-color:rgba(124,108,255,.4);background:rgba(124,108,255,.1)}
+
+/* ---------- STATS ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{text-align:center;padding:30px 16px;border-radius:var(--r);background:var(--panel);border:1px solid var(--border)}
+.stat .num{font-family:'Space Grotesk';font-weight:700;font-size:clamp(34px,5vw,52px);letter-spacing:-1.5px;
+  background:linear-gradient(135deg,#fff,#9aa7ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.stat .lbl{font-size:13.5px;color:var(--muted);margin-top:6px}
+
+/* ---------- HOW ---------- */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;counter-reset:s}
+@media(max-width:820px){.steps{grid-template-columns:1fr}}
+.step{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:32px;position:relative;transition:transform .3s,border-color .3s}
+.step:hover{transform:translateY(-4px);border-color:var(--border-strong)}
+.step .n{font-family:'Space Grotesk';font-weight:700;font-size:15px;width:40px;height:40px;border-radius:12px;
+  display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;margin-bottom:20px;box-shadow:0 6px 20px rgba(124,108,255,.4)}
+.step h3{font-family:'Space Grotesk';font-size:20px;font-weight:600;margin-bottom:10px}
+.step p{font-size:14.5px;color:var(--muted)}
+.step .line{position:absolute;top:52px;right:-22px;width:22px;height:2px;background:linear-gradient(90deg,var(--accent),transparent)}
+@media(max-width:820px){.step .line{display:none}}
+
+/* ---------- SHOWCASE SPLIT ---------- */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:50px;align-items:center}
+@media(max-width:900px){.split{grid-template-columns:1fr;gap:34px}}
+.split h2{font-family:'Space Grotesk';font-weight:700;font-size:clamp(26px,3.6vw,40px);letter-spacing:-1px;line-height:1.12;margin-bottom:20px}
+.split .feat-list{list-style:none;margin-top:26px;display:flex;flex-direction:column;gap:16px}
+.split .feat-list li{display:flex;gap:13px;font-size:15.5px;color:var(--muted)}
+.split .feat-list li b{color:var(--text);font-weight:600}
+.split .feat-list .ck{flex-shrink:0;width:24px;height:24px;border-radius:8px;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.3);display:grid;place-items:center;margin-top:1px}
+.split .feat-list .ck svg{width:14px;height:14px;stroke:var(--green)}
+.showcase-panel{border-radius:var(--r);border:1px solid var(--border-strong);background:linear-gradient(180deg,#0c0f19,#080a11);padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.5);position:relative;overflow:hidden}
+.showcase-panel .glow2{position:absolute;top:-40%;left:-10%;width:60%;height:120%;background:radial-gradient(circle,rgba(124,108,255,.18),transparent 70%);pointer-events:none}
+
+/* ---------- PRICING ---------- */
+.pricing{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;align-items:start}
+@media(max-width:900px){.pricing{grid-template-columns:1fr;max-width:440px;margin:0 auto}}
+.price-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:34px 30px;position:relative;transition:transform .3s,border-color .3s}
+.price-card:hover{transform:translateY(-5px);border-color:var(--border-strong)}
+.price-card.pop{border-color:rgba(124,108,255,.5);background:linear-gradient(180deg,rgba(124,108,255,.08),var(--panel));box-shadow:0 24px 70px rgba(124,108,255,.18)}
+.price-card.pop::before{content:'Most popular';position:absolute;top:-12px;left:50%;transform:translateX(-50%);
+  font-size:11.5px;font-weight:700;letter-spacing:.5px;padding:5px 15px;border-radius:100px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;white-space:nowrap;box-shadow:0 4px 16px rgba(124,108,255,.5)}
+.price-card .plan{font-family:'Space Grotesk';font-size:17px;font-weight:600;margin-bottom:6px}
+.price-card .desc{font-size:13.5px;color:var(--muted);margin-bottom:22px;min-height:40px}
+.price-card .amt{font-family:'Space Grotesk';font-weight:700;font-size:46px;letter-spacing:-2px;line-height:1}
+.price-card .amt small{font-size:16px;color:var(--muted);font-weight:500;letter-spacing:0}
+.price-card ul{list-style:none;margin:24px 0 28px;display:flex;flex-direction:column;gap:12px}
+.price-card li{font-size:14px;color:var(--muted);display:flex;gap:10px}
+.price-card li svg{width:17px;height:17px;stroke:var(--accent2);flex-shrink:0;margin-top:2px}
+.price-card .btn{width:100%;justify-content:center}
+
+/* ---------- FAQ ---------- */
+.faq{max-width:760px;margin:0 auto}
+.q{border:1px solid var(--border);border-radius:14px;margin-bottom:12px;overflow:hidden;background:var(--panel);transition:border-color .25s}
+.q.open{border-color:var(--border-strong)}
+.q-head{padding:20px 24px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:600;font-size:16px;gap:16px}
+.q-head .pm{flex-shrink:0;width:24px;height:24px;position:relative;transition:transform .3s}
+.q.open .q-head .pm{transform:rotate(45deg)}
+.q-head .pm::before,.q-head .pm::after{content:'';position:absolute;background:var(--accent);border-radius:2px}
+.q-head .pm::before{top:11px;left:4px;right:4px;height:2px}
+.q-head .pm::after{left:11px;top:4px;bottom:4px;width:2px}
+.q-body{max-height:0;overflow:hidden;transition:max-height .35s ease}
+.q-body p{padding:0 24px 22px;color:var(--muted);font-size:14.5px}
+
+/* ---------- FINAL CTA ---------- */
+.final{text-align:center;padding:90px 40px;border-radius:28px;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,rgba(124,108,255,.14),rgba(33,212,253,.08));border:1px solid var(--border-strong)}
+.final::before{content:'';position:absolute;inset:0;background:
+  radial-gradient(500px circle at 30% 20%,rgba(124,108,255,.25),transparent 60%),
+  radial-gradient(500px circle at 75% 80%,rgba(33,212,253,.18),transparent 60%);animation:hue 12s linear infinite}
+.final h2{font-family:'Space Grotesk';font-weight:700;font-size:clamp(30px,4.5vw,52px);letter-spacing:-1.5px;margin-bottom:18px;position:relative}
+.final p{font-size:18px;color:var(--muted);max-width:520px;margin:0 auto 34px;position:relative}
+.final .hero-cta{position:relative}
+
+/* ---------- FOOTER ---------- */
+footer{border-top:1px solid var(--border);margin-top:100px;padding:50px 0 40px}
+.foot-grid{display:flex;justify-content:space-between;flex-wrap:wrap;gap:30px;margin-bottom:36px}
+.foot-brand{max-width:300px}
+.foot-brand p{font-size:13.5px;color:var(--faint);margin-top:14px}
+.foot-cols{display:flex;gap:60px;flex-wrap:wrap}
+.foot-col h4{font-size:13px;font-weight:600;margin-bottom:14px;color:var(--text)}
+.foot-col a{display:block;font-size:13.5px;color:var(--muted);margin-bottom:9px;transition:color .2s}
+.foot-col a:hover{color:var(--text)}
+.foot-bottom{padding-top:28px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--faint)}
+.foot-bottom .disc{max-width:640px;line-height:1.5}
+</style>
+</head>
+<body>
+
+<div class="bg-orbs"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+<div class="bg-grid"></div>
+<div class="bg-noise"></div>
+<div id="cursor-glow"></div>
+
+<!-- NAV -->
+<nav id="nav"><div class="inner">
+  <a class="brand" href="#top">
+    <span class="mk"><svg viewBox="0 0 24 24" fill="none"><path d="M3 20h18M5 20V12M10 20V8M15 20V11M20 20V4" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+    DilutionLab
+  </a>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#pricing">Pricing</a>
+    <a href="#faq">FAQ</a>
+    <a class="btn primary sm" href="/app.html">Launch app →</a>
+  </div>
+</div></nav>
+
+<div id="top"></div>
+
+<!-- HERO -->
+<header class="hero"><div class="wrap">
+  <span class="badge"><span class="pulse"></span>Trusted by founders raising their next round</span>
+  <h1 class="hero-title">Model dilution<br><span class="grad">like a top-tier VC.</span></h1>
+  <p class="hero-sub">DilutionLab turns the messiest part of fundraising — <b>SAFEs, option pools, priced rounds and exit waterfalls</b> — into one beautiful, interactive model. Solved to the penny. Visualized like a deck slide.</p>
+  <div class="hero-cta">
+    <a class="btn primary lg" href="/app.html">Open the modeler
+      <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+    <a class="btn ghost lg" href="#features">See how it works</a>
+  </div>
+  <div class="hero-meta">
+    <span><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>No signup required</span>
+    <span><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Runs entirely in your browser</span>
+    <span><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Shareable scenarios</span>
+  </div>
+
+  <!-- PRODUCT MOCK -->
+  <div class="hero-mock">
+    <div class="mock-glow"></div>
+    <div class="mock-frame">
+      <div class="mock-bar">
+        <div class="mock-dots"><i></i><i></i><i></i></div>
+        <div class="mock-url">dilutionlab.app/model</div>
+      </div>
+      <div class="mock-body">
+        <svg id="heroChart" viewBox="0 0 980 380" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+    </div>
+  </div>
+</div></header>
+
+<!-- MARQUEE -->
+<section class="marquee-sec"><div class="wrap">
+  <div class="marquee-label">Built on the deal mechanics used at</div>
+  <div class="marquee"><div class="marquee-track" id="mq">
+    <span>Y Combinator SAFE</span><span>•</span><span>500 Global</span><span>•</span><span>Sequoia Term Sheets</span><span>•</span><span>a16z Pro-rata</span><span>•</span><span>Carta Cap Tables</span><span>•</span><span>NVCA Model Docs</span><span>•</span>
+    <span>Y Combinator SAFE</span><span>•</span><span>500 Global</span><span>•</span><span>Sequoia Term Sheets</span><span>•</span><span>a16z Pro-rata</span><span>•</span><span>Carta Cap Tables</span><span>•</span><span>NVCA Model Docs</span><span>•</span>
+  </div></div>
+</div></section>
+
+<!-- FEATURES BENTO -->
+<section class="sec" id="features"><div class="wrap">
+  <div class="sec-head reveal">
+    <span class="eyebrow">Everything in one model</span>
+    <h2 class="sec-title">The cap table tool that<br>actually understands the deal</h2>
+    <p class="sec-desc">Most calculators stop at "founders own X%." DilutionLab models the real mechanics — circular SAFE conversions, the option pool shuffle, liquidation preferences — the stuff that decides who actually gets paid.</p>
+  </div>
+
+  <div class="bento">
+    <div class="cell lg reveal">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 3v18h18" stroke-linecap="round"/><path d="M7 14l4-4 3 3 5-6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h3>Dilution waterfall, visualized</h3>
+      <p>Watch ownership flow across every round in a live alluvial chart. Hover any holder to trace their stake from founding to Series A — and exactly where each percentage point went.</p>
+      <div class="minibars"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="cell md reveal d1">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/></svg></div>
+      <h3>SAFEs that convert correctly</h3>
+      <p>Post-money & pre-money caps, discounts, the better-of logic — all solved by fixed-point iteration. The same circular math Carta runs, in your browser.</p>
+      <div class="tag-row"><span class="tag on">Post-money cap</span><span class="tag">Pre-money</span><span class="tag on">Discount</span><span class="tag">MFN</span></div>
+    </div>
+
+    <div class="cell md reveal">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 3v18M3 12h18" stroke-linecap="round"/><circle cx="12" cy="12" r="9"/></svg></div>
+      <h3>The option pool shuffle</h3>
+      <p>Model pre-money pool top-ups round by round and see exactly how much dilution lands on existing holders vs. new investors — the negotiation that quietly costs founders points.</p>
+    </div>
+    <div class="cell lg reveal d1">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 17l6-6 4 4 8-8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 7h7v7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h3>Exit waterfall with liquidation preferences</h3>
+      <p>Slide the exit value from $1M to $5B and watch who gets paid. Non-participating preferred converts when as-converted beats the preference; toggle participating for the double-dip. MOIC computed per investor, live.</p>
+      <div class="tag-row"><span class="tag on">1× pref</span><span class="tag on">Participating</span><span class="tag">As-converted</span><span class="tag on">MOIC</span><span class="tag">Pari passu</span></div>
+    </div>
+
+    <div class="cell sm reveal">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9" stroke-linecap="round"/></svg></div>
+      <h3>Cap table by stage</h3>
+      <p>Every round as a clean table — shares, ownership, Δ vs. prior round.</p>
+    </div>
+    <div class="cell sm reveal d1">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 12v8h16v-8M12 3v13m0 0l-4-4m4 4l4-4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h3>Export & share</h3>
+      <p>One-click CSV export and shareable scenario links — state encoded right in the URL.</p>
+    </div>
+    <div class="cell sm reveal d2">
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M13 2L3 14h7v8l10-12h-7z" stroke-linejoin="round"/></svg></div>
+      <h3>Instant scenarios</h3>
+      <p>Preset paths — YC-standard, bridge-heavy, hot round, down round — load in one click.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- STATS -->
+<section class="sec" style="padding-top:0"><div class="wrap">
+  <div class="stats">
+    <div class="stat reveal"><div class="num" data-count="5" data-suffix="B+">$0</div><div class="lbl">In rounds modeled to the penny</div></div>
+    <div class="stat reveal d1"><div class="num" data-count="300" data-suffix="">0</div><div class="lbl">Iterations to solve circular SAFEs</div></div>
+    <div class="stat reveal d2"><div class="num" data-count="0" data-suffix="ms" data-fixed="60">0</div><div class="lbl">Round-trip — recalcs as you type</div></div>
+    <div class="stat reveal d3"><div class="num" data-count="100" data-suffix="%">0</div><div class="lbl">Runs in-browser. Your data never leaves</div></div>
+  </div>
+</div></section>
+
+<!-- SHOWCASE SPLIT -->
+<section class="sec" id="how"><div class="wrap">
+  <div class="split">
+    <div class="reveal">
+      <span class="eyebrow">For founders</span>
+      <h2>Know your number<br>before you sign the term sheet.</h2>
+      <p class="sec-desc">Walk into the negotiation knowing exactly what a $4M pool top-up, a participating preference, or a $2M bridge SAFE does to your stake at exit. No surprises on the wire.</p>
+      <ul class="feat-list">
+        <li><span class="ck"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><b>See your real take-home</b> at any exit value, after every preference clears.</span></li>
+        <li><span class="ck"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><b>Stress-test the down round</b> — see how a lower pre-money repricing hits the cap table.</span></li>
+        <li><span class="ck"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><b>Spot the pool shuffle</b> before your lead slips it into the pre-money.</span></li>
+      </ul>
+    </div>
+    <div class="showcase-panel reveal d1">
+      <div class="glow2"></div>
+      <svg id="exitDemo" viewBox="0 0 460 320" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec" style="padding-top:0"><div class="wrap">
+  <div class="split">
+    <div class="showcase-panel reveal" style="order:1">
+      <div class="glow2" style="left:auto;right:-10%"></div>
+      <svg id="tableDemo" viewBox="0 0 460 320" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="reveal d1" style="order:2">
+      <span class="eyebrow">For investors</span>
+      <h2>Diligence a cap table<br>in two minutes flat.</h2>
+      <p class="sec-desc">Drop in the SAFEs and rounds, see fully-diluted ownership at every stage, and pressure-test the exit waterfall against your preference stack. Built on YC and NVCA model mechanics.</p>
+      <ul class="feat-list">
+        <li><span class="ck"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><b>Pro-rata & preference math</b> handled — pari passu, participating, capped.</span></li>
+        <li><span class="ck"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><b>MOIC per security</b> at any exit — see your return before you commit.</span></li>
+        <li><span class="ck"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><b>Share the model</b> with the partnership via a single link.</span></li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- HOW IT WORKS -->
+<section class="sec"><div class="wrap">
+  <div class="sec-head reveal">
+    <span class="eyebrow">Three steps</span>
+    <h2 class="sec-title">From blank slate to full model<br>in under five minutes</h2>
+  </div>
+  <div class="steps">
+    <div class="step reveal"><div class="n">1</div><div class="line"></div>
+      <h3>Set the founding</h3>
+      <p>Add founders and their shares, set your initial option pool. Pick a preset path if you'd rather start from a real scenario.</p>
+    </div>
+    <div class="step reveal d1"><div class="n">2</div><div class="line"></div>
+      <h3>Stack the rounds</h3>
+      <p>Drop in SAFEs with their caps and discounts, then priced rounds with raise, pre-money and pool targets. Everything recalculates instantly.</p>
+    </div>
+    <div class="step reveal d2"><div class="n">3</div>
+      <h3>Read the waterfall</h3>
+      <p>Trace dilution across stages, slide to any exit value, and export or share. That's it — no spreadsheets, no broken formulas.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- PRICING -->
+<section class="sec" id="pricing"><div class="wrap">
+  <div class="sec-head reveal">
+    <span class="eyebrow">Pricing</span>
+    <h2 class="sec-title">Start free. Forever.</h2>
+    <p class="sec-desc">The core modeler is free and runs entirely in your browser. Upgrade when you want to save, collaborate, and pull live data.</p>
+  </div>
+  <div class="pricing">
+    <div class="price-card reveal">
+      <div class="plan">Founder</div>
+      <div class="desc">Everything you need to model your own raise.</div>
+      <div class="amt">$0<small> /forever</small></div>
+      <ul>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Full dilution waterfall</li>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Unlimited SAFEs & rounds</li>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Exit waterfall & MOIC</li>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>CSV export & share links</li>
+      </ul>
+      <a class="btn ghost" href="/app.html">Launch app</a>
+    </div>
+    <div class="price-card pop reveal d1">
+      <div class="plan">Operator</div>
+      <div class="desc">For founders managing a real cap table over time.</div>
+      <div class="amt">$29<small> /mo</small></div>
+      <ul>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Founder</li>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Save & version scenarios</li>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>PDF board-ready exports</li>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Convertible note support</li>
+      </ul>
+      <a class="btn primary" href="/app.html">Start free trial</a>
+    </div>
+    <div class="price-card reveal d2">
+      <div class="plan">Fund</div>
+      <div class="desc">For VCs diligencing across a portfolio.</div>
+      <div class="amt">$199<small> /mo</small></div>
+      <ul>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Everything in Operator</li>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Team workspace</li>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Portfolio dashboard</li>
+        <li><svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>API & Carta sync</li>
+      </ul>
+      <a class="btn ghost" href="/app.html">Talk to us</a>
+    </div>
+  </div>
+</div></section>
+
+<!-- FAQ -->
+<section class="sec" id="faq"><div class="wrap">
+  <div class="sec-head reveal">
+    <span class="eyebrow">Questions</span>
+    <h2 class="sec-title">Everything else</h2>
+  </div>
+  <div class="faq" id="faqList">
+    <div class="q reveal"><div class="q-head">How accurate is the SAFE conversion math?<span class="pm"></span></div><div class="q-body"><p>DilutionLab uses fixed-point iteration to resolve the circular dependency between post-money SAFE ownership, the option pool, and the new round price — the same approach professional cap table platforms use. Post-money SAFEs lock ownership against company capitalization per YC mechanics; SAFEs convert at the better of cap price vs. discount price at the first priced round.</p></div></div>
+    <div class="q reveal d1"><div class="q-head">Is my cap table data sent anywhere?<span class="pm"></span></div><div class="q-body"><p>No. The entire modeler runs client-side in your browser — nothing is uploaded to a server. Share links encode the scenario directly in the URL, so even sharing keeps your data in your hands.</p></div></div>
+    <div class="q reveal d2"><div class="q-head">Does it handle participating preferred and liquidation stacks?<span class="pm"></span></div><div class="q-body"><p>Yes. The exit waterfall solves the full preference stack: non-participating preferred automatically converts to common when the as-converted value beats the preference, and you can toggle participating preferred for the double-dip. Preferences are paid pari passu and pro-rated when the exit can't cover them.</p></div></div>
+    <div class="q reveal d3"><div class="q-head">Is this legal or investment advice?<span class="pm"></span></div><div class="q-body"><p>No — DilutionLab is a deal-structuring teaching and modeling tool. Always confirm final terms with your counsel and a real cap table of record before signing anything.</p></div></div>
+    <div class="q reveal d4"><div class="q-head">Do I need an account to use it?<span class="pm"></span></div><div class="q-body"><p>Not for the core modeler. Launch the app and start building immediately — no signup. Accounts only matter once you want to save scenarios, version them, or collaborate with a team.</p></div></div>
+  </div>
+</div></section>
+
+<!-- FINAL CTA -->
+<section class="sec"><div class="wrap">
+  <div class="final reveal">
+    <h2>Your next round, modeled in minutes.</h2>
+    <p>Stop guessing what dilution does to your stake. Open DilutionLab and find out — free, instant, in your browser.</p>
+    <div class="hero-cta">
+      <a class="btn primary lg" href="/app.html">Launch the modeler
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+    </div>
+  </div>
+</div></section>
+
+<!-- FOOTER -->
+<footer><div class="wrap">
+  <div class="foot-grid">
+    <div class="foot-brand">
+      <a class="brand" href="#top">
+        <span class="mk"><svg viewBox="0 0 24 24" fill="none"><path d="M3 20h18M5 20V12M10 20V8M15 20V11M20 20V4" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+        DilutionLab
+      </a>
+      <p>The cap table & dilution waterfall modeler founders and investors actually trust.</p>
+    </div>
+    <div class="foot-cols">
+      <div class="foot-col"><h4>Product</h4><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="/app.html">Launch app</a></div>
+      <div class="foot-col"><h4>Learn</h4><a href="#how">How it works</a><a href="#faq">FAQ</a><a href="/app.html">SAFE mechanics</a></div>
+      <div class="foot-col"><h4>Company</h4><a href="#top">About</a><a href="#top">Contact</a><a href="#top">Privacy</a></div>
+    </div>
+  </div>
+  <div class="foot-bottom">
+    <span>© 2026 DilutionLab. Built for founders & investors.</span>
+    <span class="disc">Not legal or investment advice. A modeling tool — confirm final terms with counsel.</span>
+  </div>
+</div></footer>
+
+<script>
+'use strict';
+
+/* nav scroll state */
+const nav=document.getElementById('nav');
+addEventListener('scroll',()=>nav.classList.toggle('scrolled',scrollY>20),{passive:true});
+
+/* cursor glow */
+const glow=document.getElementById('cursor-glow');
+addEventListener('mousemove',e=>{glow.style.opacity='1';glow.style.left=e.clientX+'px';glow.style.top=e.clientY+'px';},{passive:true});
+addEventListener('mouseleave',()=>glow.style.opacity='0');
+
+/* bento hover spotlight */
+document.querySelectorAll('.cell').forEach(c=>{
+  c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px');});
+});
+
+/* scroll reveal */
+const io=new IntersectionObserver((es)=>{es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}})},{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+
+/* count-up stats */
+const fmt=(n)=>n>=1000?(n/1000).toFixed(n%1000?1:0)+'k':String(Math.round(n));
+const statObs=new IntersectionObserver((es)=>{es.forEach(en=>{
+  if(!en.isIntersecting)return; statObs.unobserve(en.target);
+  const el=en.target, target=+el.dataset.count, suf=el.dataset.suffix||'', fixed=el.dataset.fixed;
+  if(fixed){el.textContent=fixed+suf;return;}
+  const dur=1400, t0=performance.now(), pre=el.textContent.startsWith('$')?'$':'';
+  const tick=(t)=>{const p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3), v=target*e;
+    el.textContent=pre+(target>=1000?fmt(v):Math.round(v))+suf;
+    if(p<1)requestAnimationFrame(tick);};
+  requestAnimationFrame(tick);
+})},{threshold:.5});
+document.querySelectorAll('.stat .num').forEach(el=>statObs.observe(el));
+
+/* FAQ accordion */
+document.querySelectorAll('#faqList .q').forEach(q=>{
+  q.querySelector('.q-head').addEventListener('click',()=>{
+    const open=q.classList.contains('open');
+    document.querySelectorAll('#faqList .q').forEach(o=>{o.classList.remove('open');o.querySelector('.q-body').style.maxHeight=null;});
+    if(!open){q.classList.add('open');const b=q.querySelector('.q-body');b.style.maxHeight=b.scrollHeight+'px';}
+  });
+});
+
+/* ---------- HERO ALLUVIAL CHART (animated) ---------- */
+(function(){
+  const NS='http://www.w3.org/2000/svg';
+  const svg=document.getElementById('heroChart');
+  const W=980,H=380,padT=42,padB=14,colW=58,gap=2.5;
+  const cols=['Founding','SAFE','Seed','Series A'];
+  // ownership fractions per stage (founderA,founderB,pool,safe,seed,seriesA)
+  const holders=[
+    {n:'Founder A',c:'#f59e0b'},{n:'Founder B',c:'#f97316'},{n:'Pool',c:'#64748b'},
+    {n:'SAFE',c:'#2dd4bf'},{n:'Seed',c:'#7c6cff'},{n:'Series A',c:'#5a8bff'}
+  ];
+  const data=[
+    [.45,.45,.10,0,0,0],
+    [.405,.405,.09,.10,0,0],
+    [.315,.315,.10,.075,.195,0],
+    [.252,.252,.105,.061,.156,.174],
+  ];
+  const innerW=W-28-colW, step=innerW/(cols.length-1), chartH=H-padT-padB;
+  // defs gradients
+  let defs=`<defs>`;
+  holders.forEach((h,i)=>defs+=`<linearGradient id="hg${i}" x1="0" x2="1"><stop offset="0" stop-color="${h.c}" stop-opacity=".34"/><stop offset="1" stop-color="${h.c}" stop-opacity=".15"/></linearGradient>`);
+  defs+=`</defs>`;
+  // layouts
+  const lay=data.map((st,si)=>{
+    const x=14+si*step; const vis=st.map((v,i)=>({v,i})).filter(o=>o.v>.0001);
+    const nG=Math.max(0,vis.length-1), uH=chartH-nG*gap; let y=padT; const segs={};
+    st.forEach((v,i)=>{if(v<=.0001){segs[i]=null;return;} const hh=v*uH; segs[i]={x,y,h:hh,v}; y+=hh+gap;});
+    return {x,segs};
+  });
+  let ribbons='',rects='',labels='';
+  for(let s=0;s<cols.length-1;s++){
+    const a=lay[s],b=lay[s+1];
+    holders.forEach((h,i)=>{const sa=a.segs[i],sb=b.segs[i]; if(!sa&&!sb)return;
+      const x1=a.x+colW,x2=b.x; const ay1=sa?sa.y:(sb.y+sb.h/2),ay2=sa?sa.y+sa.h:ay1;
+      const by1=sb?sb.y:(sa.y+sa.h/2),by2=sb?sb.y+sb.h:by1; const cx=(x1+x2)/2;
+      ribbons+=`<path d="M${x1},${ay1} C${cx},${ay1} ${cx},${by1} ${x2},${by1} L${x2},${by2} C${cx},${by2} ${cx},${ay2} ${x1},${ay2} Z" fill="url(#hg${i})"/>`;
+    });
+  }
+  lay.forEach((l,si)=>{
+    labels+=`<text x="${l.x+colW/2}" y="${padT-18}" text-anchor="middle" fill="#e8ecf4" font-family="Space Grotesk" font-size="13" font-weight="600">${cols[si]}</text>`;
+    holders.forEach((h,i)=>{const s=l.segs[i]; if(!s)return;
+      rects+=`<rect x="${s.x}" y="${s.y}" width="${colW}" height="${Math.max(2,s.h)}" rx="4" fill="${h.c}" opacity=".94"/>`;
+      if(s.h>16)rects+=`<text x="${s.x+colW/2}" y="${s.y+s.h/2+3}" text-anchor="middle" fill="#fff" font-family="JetBrains Mono" font-size="9" font-weight="600">${Math.round(s.v*100)}%</text>`;
+    });
+  });
+  svg.innerHTML=defs+ribbons+rects+labels;
+  // draw-in animation
+  svg.querySelectorAll('path').forEach((p,i)=>{p.style.opacity='0';p.style.transition='opacity .8s ease '+(i*0.012)+'s';});
+  svg.querySelectorAll('rect,text').forEach((r,i)=>{r.style.opacity='0';r.style.transition='opacity .5s ease '+(0.3+i*0.01)+'s';});
+  const fire=()=>{svg.querySelectorAll('path').forEach(p=>p.style.opacity='');svg.querySelectorAll('rect').forEach(r=>r.style.opacity='.94');svg.querySelectorAll('text').forEach(t=>t.style.opacity='1');};
+  new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){setTimeout(fire,150);o.disconnect();}},{threshold:.2}).observe(svg);
+})();
+
+/* ---------- EXIT DEMO (animated bars) ---------- */
+(function(){
+  const svg=document.getElementById('exitDemo');
+  const rows=[
+    {n:'Founders',c:'#f59e0b',v:.456},{n:'Option Pool',c:'#64748b',v:.12},
+    {n:'Seed',c:'#7c6cff',v:.151},{n:'Series A',c:'#5a8bff',v:.20},{n:'SAFEs',c:'#2dd4bf',v:.073}
+  ];
+  const W=460,rowH=46,pad=18,barX=130,barW=W-barX-70;
+  let h=`<text x="${pad}" y="26" fill="#21d4fd" font-family="JetBrains Mono" font-size="12" font-weight="600">EXIT WATERFALL · $100M</text>`;
+  rows.forEach((r,i)=>{const y=52+i*rowH;
+    h+=`<text x="${pad}" y="${y+18}" fill="#e8ecf4" font-family="Inter" font-size="13" font-weight="600">${r.n}</text>`;
+    h+=`<rect x="${barX}" y="${y+4}" width="${barW}" height="22" rx="6" fill="rgba(0,0,0,.35)"/>`;
+    h+=`<rect class="eb" data-w="${r.v*barW}" x="${barX}" y="${y+4}" width="0" height="22" rx="6" fill="${r.c}"/>`;
+    h+=`<text x="${W-pad}" y="${y+19}" text-anchor="end" fill="#8b93a7" font-family="JetBrains Mono" font-size="12">$${Math.round(r.v*100)}M</text>`;
+  });
+  svg.setAttribute('viewBox',`0 0 ${W} ${52+rows.length*rowH+6}`);
+  svg.innerHTML=h;
+  const fire=()=>svg.querySelectorAll('.eb').forEach((b,i)=>{b.style.transition='width .9s cubic-bezier(.22,1,.36,1) '+(i*.1)+'s';requestAnimationFrame(()=>b.setAttribute('width',b.dataset.w));});
+  new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){fire();o.disconnect();}},{threshold:.3}).observe(svg);
+})();
+
+/* ---------- TABLE DEMO ---------- */
+(function(){
+  const svg=document.getElementById('tableDemo');
+  const rows=[
+    ['Founder A','4,500,000','22.8%','#f59e0b'],['Founder B','4,500,000','22.8%','#f97316'],
+    ['Option Pool','2,365,923','12.0%','#64748b'],['Pre-seed SAFE','1,117,241','5.7%','#2dd4bf'],
+    ['Seed Investors','2,979,310','15.1%','#7c6cff'],['Series A','3,943,205','20.0%','#5a8bff']
+  ];
+  const W=460,pad=20,rowH=40;
+  let h=`<text x="${pad}" y="24" fill="#34d399" font-family="JetBrains Mono" font-size="12" font-weight="600">CAP TABLE · SERIES A</text>`;
+  h+=`<text x="${pad}" y="52" fill="#565e72" font-family="Inter" font-size="11" font-weight="600" letter-spacing="1">HOLDER</text>`;
+  h+=`<text x="${W-130}" y="52" text-anchor="end" fill="#565e72" font-family="Inter" font-size="11" font-weight="600" letter-spacing="1">SHARES</text>`;
+  h+=`<text x="${W-pad}" y="52" text-anchor="end" fill="#565e72" font-family="Inter" font-size="11" font-weight="600" letter-spacing="1">OWN</text>`;
+  h+=`<line x1="${pad}" y1="62" x2="${W-pad}" y2="62" stroke="rgba(255,255,255,.1)"/>`;
+  rows.forEach((r,i)=>{const y=62+(i+1)*rowH;
+    h+=`<g class="tr" opacity="0"><circle cx="${pad+5}" cy="${y-5}" r="4.5" fill="${r[3]}"/>`;
+    h+=`<text x="${pad+18}" y="${y}" fill="#e8ecf4" font-family="Inter" font-size="13" font-weight="600">${r[0]}</text>`;
+    h+=`<text x="${W-130}" y="${y}" text-anchor="end" fill="#8b93a7" font-family="JetBrains Mono" font-size="12">${r[1]}</text>`;
+    h+=`<text x="${W-pad}" y="${y}" text-anchor="end" fill="#e8ecf4" font-family="JetBrains Mono" font-size="12" font-weight="600">${r[2]}</text></g>`;
+  });
+  svg.setAttribute('viewBox',`0 0 ${W} ${62+rows.length*rowH+24}`);
+  svg.innerHTML=h;
+  const fire=()=>svg.querySelectorAll('.tr').forEach((g,i)=>{g.style.transition='opacity .5s ease '+(i*.09)+'s, transform .5s ease '+(i*.09)+'s';g.style.transform='translateX(10px)';requestAnimationFrame(()=>{g.setAttribute('opacity','1');g.style.transform='translateX(0)';});});
+  new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){fire();o.disconnect();}},{threshold:.3}).observe(svg);
+})();
+</script>
+</body>
+</html>

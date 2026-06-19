@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DilutionLab — Cap Table & Dilution Waterfall Modeler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #07090f;
+  --bg2: #0b0e17;
+  --panel: rgba(255,255,255,0.035);
+  --panel-hov: rgba(255,255,255,0.06);
+  --border: rgba(255,255,255,0.08);
+  --border-strong: rgba(255,255,255,0.14);
+  --text: #e8ecf4;
+  --muted: #8b93a7;
+  --faint: #565e72;
+  --accent: #7c6cff;
+  --accent2: #21d4fd;
+  --green: #34d399;
+  --red: #f87171;
+  --amber: #fbbf24;
+  --radius: 16px;
+  --mono: 'JetBrains Mono', monospace;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+/* ambient background */
+body::before {
+  content:''; position:fixed; inset:0; z-index:-2;
+  background:
+    radial-gradient(900px 500px at 15% -5%, rgba(124,108,255,0.16), transparent 60%),
+    radial-gradient(800px 500px at 90% 0%, rgba(33,212,253,0.10), transparent 60%),
+    radial-gradient(700px 600px at 50% 110%, rgba(124,108,255,0.08), transparent 60%);
+}
+body::after {
+  content:''; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background-image: linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, black 0%, transparent 75%);
+}
+
+/* ---------- header ---------- */
+header {
+  padding: 36px 32px 8px;
+  max-width: 1480px; margin: 0 auto;
+  display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:16px;
+}
+.logo-row { display:flex; align-items:center; gap:14px; }
+.logo-mark {
+  width:46px; height:46px; border-radius:13px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  display:grid; place-items:center;
+  box-shadow: 0 8px 32px rgba(124,108,255,0.45);
+}
+.logo-mark svg { width:26px; height:26px; }
+h1 {
+  font-family:'Space Grotesk'; font-size:30px; font-weight:700; letter-spacing:-0.5px;
+  background: linear-gradient(90deg, #fff 30%, #9aa7ff);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+.tagline { color:var(--muted); font-size:13.5px; margin-top:3px; }
+.header-actions { display:flex; gap:10px; }
+.btn {
+  font-family:'Inter'; font-size:13px; font-weight:600; cursor:pointer;
+  padding:9px 16px; border-radius:10px; border:1px solid var(--border-strong);
+  background:var(--panel); color:var(--text); transition: all .18s;
+  display:inline-flex; align-items:center; gap:7px;
+}
+.btn:hover { background:var(--panel-hov); border-color:rgba(255,255,255,0.25); transform:translateY(-1px); }
+.btn.primary {
+  background: linear-gradient(135deg, var(--accent), #5a8bff);
+  border-color: transparent; box-shadow: 0 4px 20px rgba(124,108,255,0.35);
+}
+.btn.primary:hover { box-shadow: 0 6px 28px rgba(124,108,255,0.5); }
+select.btn { appearance:none; padding-right:30px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238b93a7' stroke-width='1.5' fill='none'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; }
+select.btn option { background:#12151f; }
+
+/* ---------- layout ---------- */
+.layout {
+  max-width: 1480px; margin: 24px auto 80px; padding: 0 32px;
+  display:grid; grid-template-columns: 384px 1fr; gap: 22px; align-items:start;
+}
+@media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  backdrop-filter: blur(12px);
+  position:relative;
+}
+.card-head {
+  padding: 16px 20px 12px;
+  display:flex; align-items:center; justify-content:space-between;
+  border-bottom: 1px solid var(--border);
+}
+.card-title { font-family:'Space Grotesk'; font-size:15px; font-weight:600; letter-spacing:.2px; display:flex; align-items:center; gap:9px; }
+.card-title .dot { width:8px; height:8px; border-radius:50%; }
+.card-body { padding: 16px 20px 20px; }
+
+/* ---------- builder sidebar ---------- */
+.sidebar { display:flex; flex-direction:column; gap:18px; position:sticky; top:18px; max-height:calc(100vh - 36px); overflow-y:auto; padding-right:2px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,0.15) transparent; }
+@media (max-width:1080px){ .sidebar{ position:static; max-height:none; } }
+
+.row-item {
+  background: rgba(255,255,255,0.025);
+  border: 1px solid var(--border);
+  border-radius: 12px; padding: 13px 14px; margin-bottom: 10px;
+  transition: border-color .2s;
+}
+.row-item:hover { border-color: var(--border-strong); }
+.row-item:last-child { margin-bottom:0; }
+.row-item-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.row-name {
+  font-weight:600; font-size:13.5px; background:transparent; border:none; color:var(--text);
+  font-family:'Inter'; width: 150px; border-bottom:1px dashed transparent; padding:1px 0;
+}
+.row-name:focus { outline:none; border-bottom-color: var(--accent); }
+.del-btn {
+  width:24px; height:24px; border-radius:7px; border:1px solid transparent; cursor:pointer;
+  background:transparent; color:var(--faint); font-size:15px; line-height:1; transition:all .15s;
+}
+.del-btn:hover { color: var(--red); background:rgba(248,113,113,0.1); border-color:rgba(248,113,113,0.25); }
+
+.field-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; }
+.field-grid.three { grid-template-columns:1fr 1fr 1fr; }
+.field { display:flex; flex-direction:column; gap:4px; }
+.field label { font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; color:var(--faint); }
+.input-wrap { position:relative; }
+.input-wrap .prefix, .input-wrap .suffix {
+  position:absolute; top:50%; transform:translateY(-50%); font-size:12px; color:var(--faint); font-family:var(--mono); pointer-events:none;
+}
+.input-wrap .prefix { left:9px; } .input-wrap .suffix { right:9px; }
+input[type=text].num, input[type=number].num {
+  width:100%; background:rgba(0,0,0,0.3); border:1px solid var(--border); border-radius:8px;
+  color:var(--text); font-family:var(--mono); font-size:12.5px; padding:7px 9px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.input-wrap .prefix ~ input { padding-left:22px; }
+.has-suffix input { padding-right:26px; }
+input.num:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(124,108,255,0.15); }
+input.num::-webkit-outer-spin-button, input.num::-webkit-inner-spin-button { -webkit-appearance:none; }
+input.num[type=number] { -moz-appearance:textfield; }
+
+input[type=range] {
+  width:100%; -webkit-appearance:none; appearance:none; height:4px; border-radius:4px; outline:none; margin-top:6px;
+  background: linear-gradient(90deg, var(--accent) var(--fill,50%), rgba(255,255,255,0.12) var(--fill,50%));
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:15px; height:15px; border-radius:50%;
+  background:#fff; border:3px solid var(--accent); cursor:grab;
+  box-shadow:0 2px 10px rgba(124,108,255,0.5); transition: transform .12s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform:scale(1.18); }
+input[type=range]::-moz-range-thumb { width:15px; height:15px; border-radius:50%; background:#fff; border:3px solid var(--accent); cursor:grab; }
+
+.add-btn {
+  width:100%; padding:9px; margin-top:10px; border-radius:10px; cursor:pointer;
+  border:1px dashed rgba(255,255,255,0.18); background:transparent; color:var(--muted);
+  font-family:'Inter'; font-size:12.5px; font-weight:600; transition:all .18s;
+}
+.add-btn:hover { border-color:var(--accent); color:var(--accent); background:rgba(124,108,255,0.07); }
+
+.toggle-row { display:flex; align-items:center; gap:8px; margin-top:8px; }
+.toggle {
+  position:relative; width:34px; height:19px; border-radius:11px; cursor:pointer;
+  background:rgba(255,255,255,0.12); transition:background .2s; flex-shrink:0;
+}
+.toggle.on { background:var(--accent); }
+.toggle::after {
+  content:''; position:absolute; top:2.5px; left:2.5px; width:14px; height:14px; border-radius:50%;
+  background:#fff; transition:left .2s;
+}
+.toggle.on::after { left:17.5px; }
+.toggle-label { font-size:11.5px; color:var(--muted); font-weight:500; }
+
+.seg-toggle { display:flex; background:rgba(0,0,0,0.3); border:1px solid var(--border); border-radius:8px; padding:2px; }
+.seg-toggle button {
+  flex:1; border:none; background:transparent; color:var(--muted); font-size:11px; font-weight:600;
+  padding:5px 4px; border-radius:6px; cursor:pointer; font-family:'Inter'; transition:all .15s;
+}
+.seg-toggle button.active { background:var(--accent); color:#fff; box-shadow:0 2px 8px rgba(124,108,255,0.4); }
+
+/* ---------- main column ---------- */
+.main-col { display:flex; flex-direction:column; gap:22px; min-width:0; }
+
+/* metrics */
+.metrics { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px,1fr)); gap:14px; }
+.metric {
+  background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px 18px;
+  position:relative; overflow:hidden; transition: transform .2s, border-color .2s;
+}
+.metric:hover { transform:translateY(-2px); border-color:var(--border-strong); }
+.metric::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--m-accent, var(--accent)); opacity:.8; }
+.metric .m-label { font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.8px; color:var(--faint); margin-bottom:7px; }
+.metric .m-value { font-family:'Space Grotesk'; font-size:24px; font-weight:700; letter-spacing:-0.5px; }
+.metric .m-sub { font-size:11.5px; color:var(--muted); margin-top:4px; font-family:var(--mono); }
+.m-sub .neg { color:var(--red); } .m-sub .pos { color:var(--green); }
+
+/* chart */
+.chart-wrap { padding: 8px 12px 6px; }
+#waterfall { width:100%; display:block; }
+.col-label { font-family:'Space Grotesk'; font-size:12px; font-weight:600; fill:var(--text); }
+.col-sub { font-family:'JetBrains Mono'; font-size:9.5px; fill:var(--faint); }
+.seg-pct { font-family:'JetBrains Mono'; font-size:9px; font-weight:600; fill:rgba(255,255,255,0.92); pointer-events:none; }
+
+.tooltip {
+  position:fixed; z-index:50; pointer-events:none; opacity:0; transition:opacity .12s;
+  background:rgba(13,16,26,0.95); border:1px solid var(--border-strong); border-radius:11px;
+  padding:11px 14px; font-size:12px; backdrop-filter:blur(10px);
+  box-shadow:0 12px 40px rgba(0,0,0,0.6); max-width:260px;
+}
+.tooltip.show { opacity:1; }
+.tt-name { font-weight:700; font-size:13px; margin-bottom:5px; display:flex; align-items:center; gap:7px; }
+.tt-name .sw { width:9px; height:9px; border-radius:3px; }
+.tt-row { display:flex; justify-content:space-between; gap:18px; color:var(--muted); font-family:var(--mono); font-size:11.5px; padding:1.5px 0; }
+.tt-row b { color:var(--text); font-weight:600; }
+
+/* legend */
+.legend { display:flex; flex-wrap:wrap; gap:7px 14px; padding:4px 20px 16px; }
+.lg-item { display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--muted); cursor:pointer; transition:opacity .15s; }
+.lg-item:hover { color:var(--text); }
+.lg-item .sw { width:10px; height:10px; border-radius:3.5px; }
+.lg-item.dim { opacity:.3; }
+
+/* table */
+.stage-tabs { display:flex; gap:6px; flex-wrap:wrap; }
+.stage-tab {
+  font-size:12px; font-weight:600; padding:6px 13px; border-radius:8px; cursor:pointer;
+  border:1px solid var(--border); background:transparent; color:var(--muted); font-family:'Inter'; transition:all .15s;
+}
+.stage-tab.active { background:rgba(124,108,255,0.15); border-color:var(--accent); color:#cfc9ff; }
+table { width:100%; border-collapse:collapse; }
+th { text-align:right; font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.7px; color:var(--faint); padding:8px 12px; border-bottom:1px solid var(--border); }
+th:first-child { text-align:left; }
+td { text-align:right; padding:9px 12px; font-family:var(--mono); font-size:12.5px; border-bottom:1px solid rgba(255,255,255,0.04); }
+td:first-child { text-align:left; font-family:'Inter'; font-weight:600; font-size:12.5px; }
+tr:hover td { background:rgba(255,255,255,0.025); }
+tr:last-child td { border-bottom:none; }
+.td-holder { display:flex; align-items:center; gap:8px; }
+.td-holder .sw { width:9px; height:9px; border-radius:3px; flex-shrink:0; }
+td .delta-neg { color:var(--red); } td .delta-pos { color:var(--green); } td .delta-zero { color:var(--faint); }
+tr.total-row td { border-top:1px solid var(--border-strong); font-weight:700; color:var(--text); }
+
+/* exit section */
+.exit-controls { display:grid; grid-template-columns: 1fr 200px; gap:18px; align-items:center; margin-bottom:6px; }
+@media (max-width:700px){ .exit-controls{ grid-template-columns:1fr; } }
+.exit-value-display { font-family:'Space Grotesk'; font-size:34px; font-weight:700; letter-spacing:-1px;
+  background:linear-gradient(90deg, var(--accent2), var(--accent)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+.exit-bars { display:flex; flex-direction:column; gap:11px; margin-top:18px; }
+.exit-bar-row { display:grid; grid-template-columns: 235px 1fr 130px; gap:14px; align-items:center; }
+@media (max-width:700px){ .exit-bar-row{ grid-template-columns: 110px 1fr 90px; gap:8px; } }
+.eb-name { font-size:12.5px; font-weight:600; display:flex; align-items:center; gap:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.eb-name .sw { width:9px; height:9px; border-radius:3px; flex-shrink:0; }
+.eb-track { height:26px; background:rgba(0,0,0,0.3); border-radius:7px; overflow:hidden; position:relative; border:1px solid rgba(255,255,255,0.05); }
+.eb-fill { height:100%; border-radius:6px; transition: width .45s cubic-bezier(.22,1,.36,1); position:relative; min-width:0; }
+.eb-fill::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(255,255,255,0.22), transparent 55%); border-radius:6px; }
+.eb-amt { font-family:var(--mono); font-size:12.5px; text-align:right; }
+.eb-amt .pct { color:var(--faint); font-size:10.5px; display:block; }
+.exit-note { font-size:11.5px; color:var(--faint); margin-top:14px; line-height:1.55; }
+.pref-badge { font-size:9.5px; font-weight:700; padding:2px 7px; border-radius:5px; background:rgba(33,212,253,0.12); color:var(--accent2); border:1px solid rgba(33,212,253,0.25); letter-spacing:.4px; }
+.conv-badge { background:rgba(52,211,153,0.12); color:var(--green); border-color:rgba(52,211,153,0.25); }
+
+/* round summary chips inside chart card */
+.round-chips { display:flex; gap:10px; padding:0 20px 14px; flex-wrap:wrap; }
+.chip {
+  font-size:11px; font-family:var(--mono); color:var(--muted);
+  background:rgba(0,0,0,0.25); padding:5px 11px; border-radius:8px; border:1px solid var(--border);
+}
+.chip b { color:var(--text); }
+
+footer { max-width:1480px; margin:0 auto; padding:0 32px 40px; color:var(--faint); font-size:11.5px; line-height:1.6; }
+footer b { color:var(--muted); }
+
+.flash { animation: flashIn .5s ease; }
+@keyframes flashIn { from { opacity:.4; } to { opacity:1; } }
+
+::-webkit-scrollbar { width:9px; height:9px; }
+::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.12); border-radius:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+
+.toast {
+  position:fixed; bottom:26px; left:50%; transform:translate(-50%, 20px); opacity:0;
+  background:rgba(13,16,26,0.97); border:1px solid var(--accent); color:var(--text);
+  padding:11px 22px; border-radius:12px; font-size:13px; font-weight:600; z-index:100;
+  transition:all .3s cubic-bezier(.22,1,.36,1); box-shadow:0 10px 40px rgba(124,108,255,0.3);
+}
+.toast.show { transform:translate(-50%,0); opacity:1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-row">
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M3 20h18M5 20V12M10 20V8M15 20V11M20 20V4" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </div>
+    <div>
+      <h1>DilutionLab</h1>
+      <div class="tagline">Cap table &amp; dilution waterfall modeler — SAFE → Seed → Series A and beyond</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <select class="btn" id="presetSelect" title="Load scenario preset">
+      <option value="">Presets…</option>
+      <option value="yc">YC-standard path</option>
+      <option value="bridge">Bridge-heavy (3 SAFEs)</option>
+      <option value="hot">Hot round, clean terms</option>
+      <option value="down">Tough market / down round</option>
+    </select>
+    <button class="btn" id="csvBtn">⬇ CSV</button>
+    <button class="btn primary" id="shareBtn">⚡ Share scenario</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- ============ BUILDER SIDEBAR ============ -->
+  <div class="sidebar">
+    <div class="card">
+      <div class="card-head"><div class="card-title"><span class="dot" style="background:#f59e0b"></span>Founders &amp; ESOP</div></div>
+      <div class="card-body">
+        <div id="foundersList"></div>
+        <button class="add-btn" id="addFounder">+ Add founder</button>
+        <div class="field" style="margin-top:14px">
+          <label>Initial option pool (% of founding FD)</label>
+          <div class="input-wrap has-suffix"><span class="suffix">%</span><input class="num" type="number" id="esopInit" step="1" min="0" max="40"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><span class="dot" style="background:#2dd4bf"></span>SAFE Notes</div>
+      </div>
+      <div class="card-body">
+        <div id="safesList"></div>
+        <button class="add-btn" id="addSafe">+ Add SAFE</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><span class="dot" style="background:#7c6cff"></span>Priced Rounds</div>
+      </div>
+      <div class="card-body">
+        <div id="roundsList"></div>
+        <button class="add-btn" id="addRound">+ Add priced round</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main-col">
+    <div class="metrics" id="metrics"></div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><span class="dot" style="background:linear-gradient(135deg,#7c6cff,#21d4fd)"></span>Dilution Waterfall <span style="font-weight:400;color:var(--faint);font-size:11.5px">· fully-diluted ownership flow across rounds</span></div>
+      </div>
+      <div class="chart-wrap"><svg id="waterfall"></svg></div>
+      <div class="legend" id="legend"></div>
+      <div class="round-chips" id="roundChips"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><span class="dot" style="background:#34d399"></span>Cap Table by Stage</div>
+        <div class="stage-tabs" id="stageTabs"></div>
+      </div>
+      <div class="card-body" style="overflow-x:auto">
+        <table id="capTable"></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><span class="dot" style="background:#21d4fd"></span>Exit Waterfall <span style="font-weight:400;color:var(--faint);font-size:11.5px">· who gets what at exit (liquidation preferences)</span></div>
+      </div>
+      <div class="card-body">
+        <div class="exit-controls">
+          <div>
+            <div style="font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--faint);margin-bottom:4px">Exit / Acquisition value</div>
+            <div class="exit-value-display" id="exitDisplay">$100M</div>
+            <input type="range" id="exitSlider" min="0" max="1000" value="430" style="margin-top:10px">
+          </div>
+          <div class="field">
+            <label>Exact value</label>
+            <div class="input-wrap"><span class="prefix">$</span><input class="num" type="text" id="exitInput" value="100,000,000"></div>
+            <div class="toggle-row" style="margin-top:12px">
+              <div class="toggle" id="partToggle"></div>
+              <span class="toggle-label">Participating preferred</span>
+            </div>
+          </div>
+        </div>
+        <div class="exit-bars" id="exitBars"></div>
+        <div class="exit-note" id="exitNote"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <b>Model assumptions:</b> Post-money SAFEs lock ownership = investment ÷ post-money cap against company capitalization (incl. converted SAFEs &amp; promised pool, excl. new round money), per YC post-money SAFE mechanics. Pre-money SAFEs price off the cap ÷ pre-money company capitalization. SAFEs convert at the better of cap price vs. discount price at the first priced round. Option pools are created pre-money (the classic "option pool shuffle" — dilution lands on existing holders). Exit waterfall: preferred holders take the greater of liquidation preference or as-converted value (non-participating), or preference + pro-rata (participating); converted SAFEs carry a 1× preference at their investment amount. Circular references (pool sizing, post-money SAFE conversion) solved by fixed-point iteration. Built as a deal-structuring teaching tool, not legal or investment advice.
+</footer>
+
+<div class="tooltip" id="tooltip"></div>
+<div class="toast" id="toast">Link copied to clipboard</div>
+
+<script>
+'use strict';
+
+/* ============================== STATE ============================== */
+
+const PRESETS = {
+  default: {
+    founders: [
+      { name: 'Founder A (CEO)', shares: 4500000 },
+      { name: 'Founder B (CTO)', shares: 4500000 },
+    ],
+    esopInit: 10,
+    safes: [
+      { name: 'Pre-seed SAFE', amount: 750000, cap: 8000000, discount: 0, type: 'post' },
+      { name: 'Angel SAFE', amount: 250000, cap: 10000000, discount: 20, type: 'post' },
+    ],
+    rounds: [
+      { name: 'Seed', raise: 3000000, preMoney: 12000000, poolPct: 10 },
+      { name: 'Series A', raise: 12000000, preMoney: 48000000, poolPct: 12 },
+    ],
+    exit: 100000000,
+    participating: false,
+  },
+  yc: {
+    founders: [
+      { name: 'Founder A (CEO)', shares: 5000000 },
+      { name: 'Founder B (CTO)', shares: 5000000 },
+    ],
+    esopInit: 0,
+    safes: [
+      { name: 'YC SAFE', amount: 500000, cap: 10000000, discount: 0, type: 'post' },
+      { name: 'Demo Day SAFEs', amount: 1500000, cap: 15000000, discount: 0, type: 'post' },
+    ],
+    rounds: [
+      { name: 'Seed', raise: 4000000, preMoney: 16000000, poolPct: 10 },
+      { name: 'Series A', raise: 15000000, preMoney: 60000000, poolPct: 12 },
+    ],
+    exit: 150000000,
+    participating: false,
+  },
+  bridge: {
+    founders: [
+      { name: 'Solo Founder', shares: 9000000 },
+    ],
+    esopInit: 10,
+    safes: [
+      { name: 'F&F SAFE', amount: 300000, cap: 4000000, discount: 0, type: 'post' },
+      { name: 'Angel SAFE', amount: 700000, cap: 7000000, discount: 15, type: 'post' },
+      { name: 'Bridge SAFE', amount: 1500000, cap: 12000000, discount: 20, type: 'post' },
+    ],
+    rounds: [
+      { name: 'Seed', raise: 3500000, preMoney: 14000000, poolPct: 12 },
+      { name: 'Series A', raise: 10000000, preMoney: 40000000, poolPct: 14 },
+    ],
+    exit: 80000000,
+    participating: false,
+  },
+  hot: {
+    founders: [
+      { name: 'Founder A (CEO)', shares: 4000000 },
+      { name: 'Founder B (CTO)', shares: 4000000 },
+      { name: 'Founder C (CPO)', shares: 2000000 },
+    ],
+    esopInit: 8,
+    safes: [
+      { name: 'Pre-seed SAFE', amount: 1000000, cap: 20000000, discount: 0, type: 'post' },
+    ],
+    rounds: [
+      { name: 'Seed', raise: 5000000, preMoney: 30000000, poolPct: 8 },
+      { name: 'Series A', raise: 20000000, preMoney: 100000000, poolPct: 10 },
+    ],
+    exit: 400000000,
+    participating: false,
+  },
+  down: {
+    founders: [
+      { name: 'Founder A (CEO)', shares: 4500000 },
+      { name: 'Founder B (CTO)', shares: 4500000 },
+    ],
+    esopInit: 10,
+    safes: [
+      { name: 'Pre-seed SAFE', amount: 1500000, cap: 6000000, discount: 25, type: 'post' },
+    ],
+    rounds: [
+      { name: 'Seed', raise: 4000000, preMoney: 8000000, poolPct: 15 },
+      { name: 'Series A', raise: 8000000, preMoney: 20000000, poolPct: 15 },
+    ],
+    exit: 45000000,
+    participating: true,
+  },
+};
+
+let state = JSON.parse(JSON.stringify(PRESETS.default));
+let activeStageTab = -1; // -1 = latest
+let highlightedHolder = null;
+
+/* palettes */
+const FOUNDER_COLORS = ['#f59e0b', '#f97316', '#fb7185', '#e879f9'];
+const SAFE_COLORS = ['#2dd4bf', '#22d3ee', '#38bdf8', '#34d399'];
+const ROUND_COLORS = ['#7c6cff', '#5a8bff', '#a78bfa', '#818cf8'];
+const ESOP_COLOR = '#64748b';
+
+/* ============================== ENGINE ============================== */
+
+function sum(arr) { return arr.reduce((a, b) => a + b, 0); }
+
+// Builds holder registry: stable ids + colors
+function buildHolders() {
+  const holders = [];
+  state.founders.forEach((f, i) => holders.push({
+    id: 'f' + i, name: f.name, color: FOUNDER_COLORS[i % FOUNDER_COLORS.length], group: 'founder'
+  }));
+  holders.push({ id: 'esop', name: 'Option Pool', color: ESOP_COLOR, group: 'esop' });
+  state.safes.forEach((s, i) => holders.push({
+    id: 's' + i, name: s.name, color: SAFE_COLORS[i % SAFE_COLORS.length], group: 'safe'
+  }));
+  state.rounds.forEach((r, i) => holders.push({
+    id: 'r' + i, name: r.name + ' Investors', color: ROUND_COLORS[i % ROUND_COLORS.length], group: 'round'
+  }));
+  return holders;
+}
+
+// Fixed-point solve for one priced round.
+// S0 = pre-round shares excluding SAFEs (founders + pools + prior investors)
+// existingPool = current pool shares (part of S0)
+// safes = unconverted SAFEs (only at first priced round)
+function solvePricedRound(S0, existingPool, round, safes) {
+  let poolShares = 0;
+  let safeShares = safes.map(() => 0);
+  let pps = round.preMoney / S0;
+
+  for (let it = 0; it < 300; it++) {
+    const preFD = S0 + poolShares + sum(safeShares); // pre-money fully diluted
+    pps = round.preMoney / preFD;
+
+    safes.forEach((s, i) => {
+      const discountPrice = s.discount > 0 ? pps * (1 - s.discount / 100) : Infinity;
+      let capPrice = Infinity;
+      if (s.cap > 0) {
+        if (s.type === 'post') {
+          // post-money SAFE: ownership = amount/cap of company capitalization
+          // shares = (amount/cap) * preFD  =>  price = cap / preFD
+          capPrice = s.cap / preFD;
+        } else {
+          // pre-money SAFE: price = cap / (company capitalization excl. SAFEs)
+          capPrice = s.cap / (S0 + poolShares);
+        }
+      }
+      let price = Math.min(discountPrice, capPrice);
+      if (!isFinite(price)) price = pps; // uncapped, no-discount SAFE converts at round price
+      safeShares[i] = price > 0 ? s.amount / price : 0;
+    });
+
+    const invShares = round.raise / pps;
+    const totalPost = S0 + poolShares + sum(safeShares) + invShares;
+    const targetPoolTotal = (round.poolPct / 100) * totalPost;
+    poolShares = Math.max(0, targetPoolTotal - existingPool);
+  }
+
+  const invShares = round.raise / pps;
+  return { pps, poolShares, safeShares, invShares };
+}
+
+// Computes full timeline. Returns { holders, stages, exitSecurities }
+function compute() {
+  const holders = buildHolders();
+  const shares = {}; // holderId -> current shares
+  holders.forEach(h => shares[h.id] = 0);
+
+  state.founders.forEach((f, i) => shares['f' + i] = Math.max(0, f.shares));
+  const founderTotal = sum(state.founders.map(f => Math.max(0, f.shares)));
+  // initial ESOP as % of founding FD: pool/(founders+pool) = esopInit%
+  const e = Math.min(state.esopInit, 90) / 100;
+  shares['esop'] = e > 0 && e < 1 ? founderTotal * e / (1 - e) : 0;
+
+  const stages = [];
+  const snap = (name, meta) => {
+    const total = sum(Object.values(shares));
+    stages.push({
+      name, meta: meta || {},
+      holders: holders.map(h => ({ ...h, shares: shares[h.id], pct: total > 0 ? shares[h.id] / total : 0 })),
+      total,
+    });
+  };
+
+  snap('Founding', { label: 'Day 0' });
+
+  // SAFE stage: as-converted estimate (display only — actual conversion at first priced round)
+  if (state.safes.length > 0 && state.safes.some(s => s.amount > 0)) {
+    const estShares = {};
+    const S0 = sum(Object.values(shares));
+    let estTotal = S0;
+    state.safes.forEach((s, i) => {
+      const f = s.cap > 0 ? s.amount / s.cap : 0; // estimated ownership
+      estShares['s' + i] = f > 0 && f < 0.95 ? f / (1 - sum(state.safes.map(x => x.cap > 0 ? x.amount / x.cap : 0))) * S0 : 0;
+    });
+    const saved = { ...shares };
+    state.safes.forEach((s, i) => shares['s' + i] = estShares['s' + i] || 0);
+    snap('SAFEs', { label: 'as-converted est.', raised: sum(state.safes.map(s => s.amount)) });
+    // revert SAFE shares: real conversion happens in round 1
+    holders.forEach(h => { if (h.group === 'safe') shares[h.id] = 0; });
+    Object.keys(saved).forEach(k => { if (!k.startsWith('s')) shares[k] = saved[k]; });
+  }
+
+  const exitSecurities = []; // built as rounds close
+  let safesConverted = state.safes.length === 0;
+  const roundMeta = [];
+
+  state.rounds.forEach((r, ri) => {
+    if (r.raise <= 0 || r.preMoney <= 0) { snap(r.name, { label: 'not configured' }); return; }
+    const S0 = sum(Object.values(shares));
+    const pendingSafes = safesConverted ? [] : state.safes.filter(s => s.amount > 0);
+    const sol = solvePricedRound(S0, shares['esop'], r, pendingSafes);
+
+    if (!safesConverted) {
+      let k = 0;
+      state.safes.forEach((s, i) => {
+        if (s.amount > 0) { shares['s' + i] = sol.safeShares[k++]; }
+      });
+      safesConverted = true;
+    }
+    shares['esop'] += sol.poolShares;
+    shares['r' + ri] = sol.invShares;
+
+    const total = sum(Object.values(shares));
+    const postMoney = total * sol.pps;
+    roundMeta.push({ name: r.name, pps: sol.pps, postMoney, raise: r.raise });
+    snap(r.name, { label: fmtMoney(postMoney) + ' post', pps: sol.pps, postMoney, raise: r.raise, ri });
+  });
+
+  // exit securities from final cap table
+  const last = stages[stages.length - 1];
+  last.holders.forEach(h => {
+    if (h.shares <= 0) return;
+    if (h.group === 'founder' || h.group === 'esop') {
+      exitSecurities.push({ id: h.id, name: h.name, color: h.color, shares: h.shares, invested: 0, prefMult: 0, isPref: false });
+    } else if (h.group === 'safe') {
+      const s = state.safes[parseInt(h.id.slice(1))];
+      exitSecurities.push({ id: h.id, name: h.name, color: h.color, shares: h.shares, invested: s.amount, prefMult: 1, isPref: true });
+    } else {
+      const r = state.rounds[parseInt(h.id.slice(1))];
+      exitSecurities.push({ id: h.id, name: h.name, color: h.color, shares: h.shares, invested: r.raise, prefMult: 1, isPref: true });
+    }
+  });
+
+  return { holders, stages, exitSecurities, roundMeta };
+}
+
+/* ---------- exit waterfall solver ---------- */
+function computePayout(E, secs, conv, participating) {
+  const pay = secs.map(() => 0);
+  let rem = E;
+  // 1. liquidation preferences (pari passu; pro-rated if short)
+  const prefIdx = secs.map((s, i) => i).filter(i => secs[i].isPref && !conv[i]);
+  const prefDue = prefIdx.map(i => secs[i].invested * secs[i].prefMult);
+  const totalDue = sum(prefDue);
+  const ratio = totalDue > 0 ? Math.min(1, rem / totalDue) : 0;
+  prefIdx.forEach((i, k) => { pay[i] = prefDue[k] * ratio; });
+  rem -= sum(prefIdx.map(i => pay[i]));
+  // 2. residual to common + converted + (participating preferred)
+  const shareIdx = secs.map((s, i) => i).filter(i => conv[i] || (secs[i].isPref && participating && !conv[i]));
+  const shareTotal = sum(shareIdx.map(i => secs[i].shares));
+  if (shareTotal > 0 && rem > 0) {
+    shareIdx.forEach(i => { pay[i] += rem * secs[i].shares / shareTotal; });
+  }
+  return pay;
+}
+
+function solveExit(E, secs, participating) {
+  const conv = secs.map(s => !s.isPref); // common always as-converted
+  if (!participating) {
+    // iterate: non-participating preferred converts when as-converted beats preference
+    for (let pass = 0; pass < secs.length + 2; pass++) {
+      let changed = false;
+      const cur = computePayout(E, secs, conv, false);
+      secs.forEach((s, i) => {
+        if (s.isPref && !conv[i]) {
+          const alt = conv.slice(); alt[i] = true;
+          const altPay = computePayout(E, secs, alt, false);
+          if (altPay[i] > cur[i] + 1e-6) { conv[i] = true; changed = true; }
+        }
+      });
+      if (!changed) break;
+    }
+  }
+  return { payouts: computePayout(E, secs, conv, participating), conv };
+}
+
+/* ============================== FORMATTING ============================== */
+
+function fmtMoney(v) {
+  if (!isFinite(v)) return '—';
+  const a = Math.abs(v);
+  if (a >= 1e9) return '$' + (v / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+  if (a >= 1e6) return '$' + (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (a >= 1e3) return '$' + (v / 1e3).toFixed(0) + 'K';
+  return '$' + v.toFixed(0);
+}
+function fmtPrice(v) {
+  if (!isFinite(v)) return '—';
+  return '$' + v.toFixed(v >= 100 ? 0 : 2);
+}
+function fmtNum(v) { return Math.round(v).toLocaleString('en-US'); }
+function fmtPct(v, d = 1) { return (v * 100).toFixed(d) + '%'; }
+function parseNum(str) { return parseFloat(String(str).replace(/[^0-9.\-]/g, '')) || 0; }
+function fmtInput(v) { return Math.round(v).toLocaleString('en-US'); }
+
+/* ============================== RENDER: BUILDER ============================== */
+
+function numField(label, value, opts = {}) {
+  const { prefix, suffix, step, key } = opts;
+  return `<div class="field">
+    <label>${label}</label>
+    <div class="input-wrap ${suffix ? 'has-suffix' : ''}">
+      ${prefix ? `<span class="prefix">${prefix}</span>` : ''}
+      ${suffix ? `<span class="suffix">${suffix}</span>` : ''}
+      <input class="num" type="text" data-key="${key}" value="${fmtInput(value)}">
+    </div>
+  </div>`;
+}
+
+function renderBuilder() {
+  // founders
+  const fl = document.getElementById('foundersList');
+  fl.innerHTML = state.founders.map((f, i) => `
+    <div class="row-item">
+      <div class="row-item-head">
+        <input class="row-name" data-key="founders.${i}.name" value="${esc(f.name)}">
+        ${state.founders.length > 1 ? `<button class="del-btn" data-del="founders.${i}" title="Remove">×</button>` : ''}
+      </div>
+      ${numField('Shares', f.shares, { key: `founders.${i}.shares` })}
+    </div>`).join('');
+
+  document.getElementById('esopInit').value = state.esopInit;
+
+  // safes
+  const sl = document.getElementById('safesList');
+  sl.innerHTML = state.safes.length === 0
+    ? '<div style="color:var(--faint);font-size:12px;text-align:center;padding:6px 0">No SAFEs — straight to priced round</div>'
+    : state.safes.map((s, i) => `
+    <div class="row-item">
+      <div class="row-item-head">
+        <input class="row-name" data-key="safes.${i}.name" value="${esc(s.name)}">
+        <button class="del-btn" data-del="safes.${i}" title="Remove">×</button>
+      </div>
+      <div class="field-grid">
+        ${numField('Investment', s.amount, { prefix: '$', key: `safes.${i}.amount` })}
+        ${numField('Valuation cap', s.cap, { prefix: '$', key: `safes.${i}.cap` })}
+        ${numField('Discount', s.discount, { suffix: '%', key: `safes.${i}.discount` })}
+        <div class="field">
+          <label>Cap type</label>
+          <div class="seg-toggle">
+            <button data-seg="safes.${i}.type" data-val="post" class="${s.type === 'post' ? 'active' : ''}">Post-$</button>
+            <button data-seg="safes.${i}.type" data-val="pre" class="${s.type === 'pre' ? 'active' : ''}">Pre-$</button>
+          </div>
+        </div>
+      </div>
+    </div>`).join('');
+
+  // rounds
+  const rl = document.getElementById('roundsList');
+  rl.innerHTML = state.rounds.map((r, i) => `
+    <div class="row-item">
+      <div class="row-item-head">
+        <input class="row-name" data-key="rounds.${i}.name" value="${esc(r.name)}">
+        ${state.rounds.length > 1 ? `<button class="del-btn" data-del="rounds.${i}" title="Remove">×</button>` : ''}
+      </div>
+      <div class="field-grid">
+        ${numField('Raise', r.raise, { prefix: '$', key: `rounds.${i}.raise` })}
+        ${numField('Pre-money', r.preMoney, { prefix: '$', key: `rounds.${i}.preMoney` })}
+      </div>
+      <div class="field" style="margin-top:8px">
+        <label>Post-round pool target — ${r.poolPct}%</label>
+        <input type="range" min="0" max="25" step="1" value="${r.poolPct}" data-key="rounds.${i}.poolPct" data-live="1">
+      </div>
+    </div>`).join('');
+
+  // wire inputs
+  document.querySelectorAll('[data-key]').forEach(el => {
+    if (el.type === 'range') {
+      el.style.setProperty('--fill', (el.value / el.max * 100) + '%');
+      el.addEventListener('input', () => {
+        el.style.setProperty('--fill', (el.value / el.max * 100) + '%');
+        setPath(el.dataset.key, parseFloat(el.value));
+        const lbl = el.closest('.field').querySelector('label');
+        if (lbl) lbl.textContent = `Post-round pool target — ${el.value}%`;
+        renderAll(false);
+      });
+    } else if (el.classList.contains('row-name')) {
+      el.addEventListener('change', () => { setPath(el.dataset.key, el.value || 'Unnamed'); renderAll(false); });
+    } else {
+      el.addEventListener('change', () => {
+        const v = parseNum(el.value);
+        setPath(el.dataset.key, v);
+        el.value = fmtInput(v);
+        renderAll(false);
+      });
+      el.addEventListener('focus', () => el.select());
+    }
+  });
+  document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+    const [arr, idx] = b.dataset.del.split('.');
+    state[arr].splice(parseInt(idx), 1);
+    renderAll(true);
+  }));
+  document.querySelectorAll('[data-seg]').forEach(b => b.addEventListener('click', () => {
+    setPath(b.dataset.seg, b.dataset.val);
+    renderAll(true);
+  }));
+}
+
+function setPath(path, val) {
+  const parts = path.split('.');
+  let o = state;
+  for (let i = 0; i < parts.length - 1; i++) o = o[isNaN(parts[i]) ? parts[i] : parseInt(parts[i])];
+  o[parts[parts.length - 1]] = val;
+}
+function esc(s) { return String(s).replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+/* ============================== RENDER: METRICS ============================== */
+
+function renderMetrics(model) {
+  const { stages, roundMeta } = model;
+  const first = stages[0], last = stages[stages.length - 1];
+  const founderIds = state.founders.map((_, i) => 'f' + i);
+  const fPct0 = sum(first.holders.filter(h => founderIds.includes(h.id)).map(h => h.pct));
+  const fPctN = sum(last.holders.filter(h => founderIds.includes(h.id)).map(h => h.pct));
+  const totalRaised = sum(state.safes.map(s => s.amount)) + sum(state.rounds.map(r => r.raise));
+  const lastRound = roundMeta[roundMeta.length - 1];
+  const exitVal = state.exit;
+  const exitRes = solveExit(exitVal, model.exitSecurities, state.participating);
+  const founderProceeds = sum(model.exitSecurities.map((s, i) => founderIds.includes(s.id) ? exitRes.payouts[i] : 0));
+
+  const cards = [
+    { label: 'Founder ownership', value: fmtPct(fPctN), sub: `<span class="neg">▼ ${fmtPct(fPct0 - fPctN)}</span> from ${fmtPct(fPct0, 0)} at founding`, accent: '#f59e0b' },
+    { label: 'Total raised', value: fmtMoney(totalRaised), sub: `${state.safes.length} SAFE${state.safes.length === 1 ? '' : 's'} + ${state.rounds.length} priced round${state.rounds.length === 1 ? '' : 's'}`, accent: '#2dd4bf' },
+    { label: 'Latest post-money', value: lastRound ? fmtMoney(lastRound.postMoney) : '—', sub: lastRound ? `PPS ${fmtPrice(lastRound.pps)} · ${lastRound.name}` : 'no priced round yet', accent: '#7c6cff' },
+    { label: 'Founders @ exit', value: fmtMoney(founderProceeds), sub: `at ${fmtMoney(exitVal)} exit value`, accent: '#21d4fd' },
+  ];
+  document.getElementById('metrics').innerHTML = cards.map(c => `
+    <div class="metric flash" style="--m-accent:${c.accent}">
+      <div class="m-label">${c.label}</div>
+      <div class="m-value">${c.value}</div>
+      <div class="m-sub">${c.sub}</div>
+    </div>`).join('');
+}
+
+/* ============================== RENDER: WATERFALL CHART ============================== */
+
+function renderChart(model) {
+  const svg = document.getElementById('waterfall');
+  const { stages, holders } = model;
+  const W = svg.clientWidth || 900;
+  const H = 430;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('height', H);
+
+  const padTop = 44, padBot = 16, padX = 14;
+  const colW = Math.min(76, Math.max(46, (W - padX * 2) / stages.length * 0.38));
+  const innerW = W - padX * 2 - colW;
+  const step = stages.length > 1 ? innerW / (stages.length - 1) : 0;
+  const chartH = H - padTop - padBot;
+  const gap = 2; // px between segments
+
+  let defs = `<defs>`;
+  holders.forEach(h => {
+    defs += `<linearGradient id="rib-${h.id}" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="${h.color}" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="${h.color}" stop-opacity="0.16"/>
+    </linearGradient>`;
+  });
+  defs += `</defs>`;
+
+  // layout segments per stage
+  const layouts = stages.map((st, si) => {
+    const x = padX + si * step;
+    const visible = st.holders.filter(h => h.pct > 0.0001);
+    const nGaps = Math.max(0, visible.length - 1);
+    const usableH = chartH - nGaps * gap;
+    let y = padTop;
+    const segs = {};
+    st.holders.forEach(h => {
+      if (h.pct <= 0.0001) { segs[h.id] = null; return; }
+      const hgt = h.pct * usableH;
+      segs[h.id] = { x, y, h: hgt, pct: h.pct, shares: h.shares };
+      y += hgt + gap;
+    });
+    return { x, segs, stage: st };
+  });
+
+  let ribbons = '', cols = '', labels = '';
+
+  // ribbons between consecutive stages
+  for (let si = 0; si < stages.length - 1; si++) {
+    const a = layouts[si], b = layouts[si + 1];
+    holders.forEach(h => {
+      const sa = a.segs[h.id], sb = b.segs[h.id];
+      if (!sa && !sb) return;
+      const x1 = a.x + colW, x2 = b.x;
+      const ay1 = sa ? sa.y : (sb.y + sb.h / 2), ay2 = sa ? sa.y + sa.h : ay1;
+      const by1 = sb ? sb.y : (sa.y + sa.h / 2), by2 = sb ? sb.y + sb.h : by1;
+      const cx = (x1 + x2) / 2;
+      const dim = highlightedHolder && highlightedHolder !== h.id;
+      ribbons += `<path data-holder="${h.id}" d="M${x1},${ay1} C${cx},${ay1} ${cx},${by1} ${x2},${by1} L${x2},${by2} C${cx},${by2} ${cx},${ay2} ${x1},${ay2} Z"
+        fill="url(#rib-${h.id})" style="transition:opacity .25s;opacity:${dim ? 0.07 : 1};cursor:pointer"/>`;
+    });
+  }
+
+  // columns
+  layouts.forEach((lay, si) => {
+    const st = lay.stage;
+    labels += `<text class="col-label" x="${lay.x + colW / 2}" y="${padTop - 24}" text-anchor="middle">${esc(st.name)}</text>`;
+    if (st.meta.label) labels += `<text class="col-sub" x="${lay.x + colW / 2}" y="${padTop - 11}" text-anchor="middle">${esc(st.meta.label)}</text>`;
+    holders.forEach(h => {
+      const s = lay.segs[h.id];
+      if (!s) return;
+      const dim = highlightedHolder && highlightedHolder !== h.id;
+      cols += `<rect data-holder="${h.id}" data-stage="${si}" x="${s.x}" y="${s.y}" width="${colW}" height="${Math.max(1.5, s.h)}" rx="4"
+        fill="${h.color}" style="transition:opacity .25s, y .4s cubic-bezier(.22,1,.36,1), height .4s cubic-bezier(.22,1,.36,1);opacity:${dim ? 0.15 : 0.95};cursor:pointer"/>`;
+      if (s.h > 15 && !dim) {
+        cols += `<text class="seg-pct" x="${s.x + colW / 2}" y="${s.y + s.h / 2 + 3}" text-anchor="middle">${(s.pct * 100).toFixed(s.pct < 0.095 ? 1 : 0)}%</text>`;
+      }
+    });
+  });
+
+  svg.innerHTML = defs + ribbons + cols + labels;
+
+  // tooltip + highlight interactions
+  const tt = document.getElementById('tooltip');
+  svg.querySelectorAll('[data-holder]').forEach(el => {
+    el.addEventListener('mousemove', (ev) => {
+      const hid = el.dataset.holder;
+      const h = holders.find(x => x.id === hid);
+      if (highlightedHolder !== hid) { highlightedHolder = hid; renderChart(model); renderLegend(model); }
+      const rows = stages.map((st, i) => {
+        const hh = st.holders.find(x => x.id === hid);
+        const prev = i > 0 ? stages[i - 1].holders.find(x => x.id === hid) : null;
+        if (!hh || hh.pct <= 0.0001) return '';
+        const d = prev && prev.pct > 0 ? hh.pct - prev.pct : null;
+        return `<div class="tt-row"><span>${esc(st.name)}</span><b>${fmtPct(hh.pct)}${d !== null && Math.abs(d) > 0.0005 ? ` <span style="color:${d < 0 ? 'var(--red)' : 'var(--green)'}">(${d > 0 ? '+' : ''}${fmtPct(d)})</span>` : ''}</b></div>`;
+      }).join('');
+      tt.innerHTML = `<div class="tt-name"><span class="sw" style="background:${h.color}"></span>${esc(h.name)}</div>${rows}`;
+      tt.classList.add('show');
+      const tw = tt.offsetWidth, vw = window.innerWidth;
+      tt.style.left = Math.min(ev.clientX + 16, vw - tw - 12) + 'px';
+      tt.style.top = Math.max(10, ev.clientY - tt.offsetHeight / 2) + 'px';
+    });
+    el.addEventListener('mouseleave', () => {
+      tt.classList.remove('show');
+      if (highlightedHolder) { highlightedHolder = null; renderChart(model); renderLegend(model); }
+    });
+  });
+
+  // round chips
+  document.getElementById('roundChips').innerHTML = model.roundMeta.map(r =>
+    `<div class="chip"><b>${esc(r.name)}</b> · raise ${fmtMoney(r.raise)} · PPS ${fmtPrice(r.pps)} · post ${fmtMoney(r.postMoney)}</div>`
+  ).join('');
+}
+
+function renderLegend(model) {
+  const lg = document.getElementById('legend');
+  lg.innerHTML = model.holders.map(h => {
+    const lastH = model.stages[model.stages.length - 1].holders.find(x => x.id === h.id);
+    if (!lastH || lastH.pct <= 0.0001) return '';
+    const dim = highlightedHolder && highlightedHolder !== h.id;
+    return `<div class="lg-item ${dim ? 'dim' : ''}" data-lgh="${h.id}"><span class="sw" style="background:${h.color}"></span>${esc(h.name)} <b style="font-family:var(--mono);color:var(--text)">${fmtPct(lastH.pct)}</b></div>`;
+  }).join('');
+  lg.querySelectorAll('[data-lgh]').forEach(el => {
+    el.addEventListener('mouseenter', () => { highlightedHolder = el.dataset.lgh; renderChart(model); renderLegend(model); });
+    el.addEventListener('mouseleave', () => { highlightedHolder = null; renderChart(model); renderLegend(model); });
+  });
+}
+
+/* ============================== RENDER: CAP TABLE ============================== */
+
+function renderTable(model) {
+  const { stages } = model;
+  const idx = activeStageTab === -1 || activeStageTab >= stages.length ? stages.length - 1 : activeStageTab;
+  const st = stages[idx];
+  const prev = idx > 0 ? stages[idx - 1] : null;
+
+  document.getElementById('stageTabs').innerHTML = stages.map((s, i) =>
+    `<button class="stage-tab ${i === idx ? 'active' : ''}" data-tab="${i}">${esc(s.name)}</button>`
+  ).join('');
+  document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+    activeStageTab = parseInt(b.dataset.tab);
+    renderTable(model);
+  }));
+
+  let rows = '';
+  st.holders.forEach(h => {
+    if (h.shares <= 0.5) return;
+    const p = prev ? prev.holders.find(x => x.id === h.id) : null;
+    const d = p && p.pct > 0 ? h.pct - p.pct : null;
+    const deltaCell = d === null ? '<span class="delta-zero">new</span>'
+      : Math.abs(d) < 0.0005 ? '<span class="delta-zero">—</span>'
+      : `<span class="${d < 0 ? 'delta-neg' : 'delta-pos'}">${d > 0 ? '+' : ''}${fmtPct(d)}</span>`;
+    rows += `<tr>
+      <td><div class="td-holder"><span class="sw" style="background:${h.color}"></span>${esc(h.name)}</div></td>
+      <td>${fmtNum(h.shares)}</td>
+      <td><b>${fmtPct(h.pct, 2)}</b></td>
+      <td>${deltaCell}</td>
+    </tr>`;
+  });
+  rows += `<tr class="total-row"><td>Total (fully diluted)</td><td>${fmtNum(st.total)}</td><td>100.00%</td><td></td></tr>`;
+
+  document.getElementById('capTable').innerHTML = `
+    <thead><tr><th>Holder</th><th>Shares</th><th>Ownership</th><th>Δ vs prior</th></tr></thead>
+    <tbody>${rows}</tbody>`;
+}
+
+/* ============================== RENDER: EXIT ============================== */
+
+function sliderToExit(v) { return Math.round(Math.pow(10, 6 + (v / 1000) * 3.7)); } // $1M → ~$5B log scale
+function exitToSlider(e) { return Math.max(0, Math.min(1000, Math.round((Math.log10(Math.max(1e6, e)) - 6) / 3.7 * 1000))); }
+
+function renderExit(model) {
+  const E = state.exit;
+  document.getElementById('exitDisplay').textContent = fmtMoney(E);
+  const res = solveExit(E, model.exitSecurities, state.participating);
+  const maxPay = Math.max(...res.payouts, 1);
+
+  document.getElementById('exitBars').innerHTML = model.exitSecurities.map((s, i) => {
+    const p = res.payouts[i];
+    const pct = E > 0 ? p / E : 0;
+    const badge = !s.isPref ? '' : res.conv[i]
+      ? '<span class="pref-badge conv-badge">CONVERTED</span>'
+      : `<span class="pref-badge">${state.participating ? 'PART. ' : ''}1× PREF</span>`;
+    return `<div class="exit-bar-row">
+      <div class="eb-name"><span class="sw" style="background:${s.color}"></span>${esc(s.name)} ${badge}</div>
+      <div class="eb-track"><div class="eb-fill" style="width:${(p / maxPay * 100).toFixed(2)}%;background:linear-gradient(90deg,${s.color}cc,${s.color})"></div></div>
+      <div class="eb-amt">${fmtMoney(p)}<span class="pct">${fmtPct(pct)} of exit${s.invested > 0 ? ' · ' + (p / s.invested).toFixed(1) + '× MOIC' : ''}</span></div>
+    </div>`;
+  }).join('');
+
+  const prefTotal = sum(model.exitSecurities.filter((s, i) => s.isPref && !res.conv[i]).map(s => s.invested * s.prefMult));
+  const nConv = res.conv.filter((c, i) => c && model.exitSecurities[i].isPref).length;
+  document.getElementById('exitNote').innerHTML =
+    `${state.participating
+      ? `Participating preferred: investors take their 1× preference <i>and</i> share pro-rata in the residual — double dip totals ${fmtMoney(prefTotal)} in preferences off the top.`
+      : nConv === model.exitSecurities.filter(s => s.isPref).length
+        ? `Exit clears all preferences — every preferred holder converts to common and takes pro-rata (preferences are out of the money).`
+        : `${fmtMoney(prefTotal)} in liquidation preferences sit ahead of common. ${nConv > 0 ? nConv + ' preferred class' + (nConv > 1 ? 'es' : '') + ' convert' + (nConv > 1 ? '' : 's') + ' to common (as-converted beats preference).' : 'No preferred class converts — preference beats as-converted value for all investors.'}`}`;
+
+  // sync controls
+  const slider = document.getElementById('exitSlider');
+  slider.value = exitToSlider(E);
+  slider.style.setProperty('--fill', (slider.value / 10) + '%');
+  const inp = document.getElementById('exitInput');
+  if (document.activeElement !== inp) inp.value = fmtInput(E);
+  document.getElementById('partToggle').classList.toggle('on', state.participating);
+}
+
+/* ============================== EXPORT / SHARE ============================== */
+
+function exportCSV(model) {
+  let csv = '';
+  model.stages.forEach(st => {
+    csv += `"${st.name}"\nHolder,Shares,Ownership %\n`;
+    st.holders.forEach(h => {
+      if (h.shares > 0.5) csv += `"${h.name}",${Math.round(h.shares)},${(h.pct * 100).toFixed(3)}\n`;
+    });
+    csv += `Total,${Math.round(st.total)},100\n\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'cap-table.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function shareState() {
+  const enc = btoa(encodeURIComponent(JSON.stringify(state)));
+  const url = location.origin + location.pathname + '#s=' + enc;
+  history.replaceState(null, '', '#s=' + enc);
+  navigator.clipboard.writeText(url).then(() => {
+    const t = document.getElementById('toast');
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2200);
+  });
+}
+
+function loadFromHash() {
+  if (location.hash.startsWith('#s=')) {
+    try {
+      const s = JSON.parse(decodeURIComponent(atob(location.hash.slice(3))));
+      if (s.founders && s.rounds) state = s;
+    } catch (e) { /* bad hash, ignore */ }
+  }
+}
+
+/* ============================== MAIN ============================== */
+
+let currentModel = null;
+
+function renderAll(rebuildForms) {
+  currentModel = compute();
+  if (rebuildForms !== false) renderBuilder();
+  renderMetrics(currentModel);
+  renderChart(currentModel);
+  renderLegend(currentModel);
+  renderTable(currentModel);
+  renderExit(currentModel);
+}
+
+/* static wiring */
+document.getElementById('esopInit').addEventListener('change', e => {
+  state.esopInit = Math.max(0, Math.min(40, parseNum(e.target.value)));
+  renderAll(false);
+});
+document.getElementById('addFounder').addEventListener('click', () => {
+  state.founders.push({ name: 'Founder ' + String.fromCharCode(65 + state.founders.length), shares: 1000000 });
+  renderAll(true);
+});
+document.getElementById('addSafe').addEventListener('click', () => {
+  state.safes.push({ name: 'SAFE ' + (state.safes.length + 1), amount: 500000, cap: 10000000, discount: 0, type: 'post' });
+  renderAll(true);
+});
+document.getElementById('addRound').addEventListener('click', () => {
+  const names = ['Seed', 'Series A', 'Series B', 'Series C', 'Series D'];
+  const last = state.rounds[state.rounds.length - 1];
+  state.rounds.push({
+    name: names[state.rounds.length] || 'Series ' + String.fromCharCode(63 + state.rounds.length),
+    raise: last ? last.raise * 2.5 : 3000000,
+    preMoney: last ? (last.preMoney + last.raise) * 3 : 12000000,
+    poolPct: 10,
+  });
+  renderAll(true);
+});
+document.getElementById('exitSlider').addEventListener('input', e => {
+  state.exit = sliderToExit(parseFloat(e.target.value));
+  e.target.style.setProperty('--fill', (e.target.value / 10) + '%');
+  renderMetrics(currentModel);
+  renderExit(currentModel);
+});
+document.getElementById('exitInput').addEventListener('change', e => {
+  state.exit = Math.max(0, parseNum(e.target.value));
+  e.target.value = fmtInput(state.exit);
+  renderMetrics(currentModel);
+  renderExit(currentModel);
+});
+document.getElementById('partToggle').addEventListener('click', () => {
+  state.participating = !state.participating;
+  renderMetrics(currentModel);
+  renderExit(currentModel);
+});
+document.getElementById('csvBtn').addEventListener('click', () => exportCSV(currentModel));
+document.getElementById('shareBtn').addEventListener('click', shareState);
+document.getElementById('presetSelect').addEventListener('change', e => {
+  if (PRESETS[e.target.value]) {
+    state = JSON.parse(JSON.stringify(PRESETS[e.target.value]));
+    activeStageTab = -1;
+    renderAll(true);
+  }
+  e.target.value = '';
+});
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (currentModel) { renderChart(currentModel); } }, 120);
+});
+
+loadFromHash();
+renderAll(true);
+</script>
+</body>
+</html>
